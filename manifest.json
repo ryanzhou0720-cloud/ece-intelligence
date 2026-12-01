@@ -1,0 +1,16 @@
+[
+  {
+    "date": "2026-12-01",
+    "title": "异构推理与系统级算力瓶颈",
+    "summary": "NVIDIA × Cerebras 分离式推理、3D HBM-on-GPU、量子芯片测试与算力供电。",
+    "count": 9,
+    "tags": [
+      "架构",
+      "存储",
+      "基础设施",
+      "安全"
+    ],
+    "path": "reports/2026-12-01.html",
+    "edition": "试送版 · V1"
+  }
+]
