@@ -1,5 +1,20 @@
 [
   {
+    "date": "2026-12-02",
+    "title": "分阶段推理、开放机架与高速互连",
+    "summary": "AWS Trainium3SR、AMD/HPE、Marvell、设备出口政策、端侧自动驾驶；另附材料与测试技术阅读。",
+    "count": 5,
+    "tags": [
+      "ASIC",
+      "架构",
+      "存储",
+      "互连",
+      "端侧AI"
+    ],
+    "path": "reports/2026-12-02.html",
+    "edition": "V2 · 上午版补发"
+  },
+  {
     "date": "2026-12-01",
     "title": "异构推理与系统级算力瓶颈",
     "summary": "NVIDIA × Cerebras 分离式推理、3D HBM-on-GPU、量子芯片测试与算力供电。",
