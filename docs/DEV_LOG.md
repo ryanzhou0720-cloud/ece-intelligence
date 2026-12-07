@@ -94,3 +94,11 @@ Keep public engineering logs separate from private operational diagnostics and p
 **Tests:** 7/7 simulated handler cases passed (success, Auth failure, owner failure, rate limit, custom-key fallback, missing configuration, invalid body). JS syntax passed; real Deno deployment and HTTPS acceptance pending. No claim that the 401 has been resolved.
 
 **Next:** redeploy the existing function using the revision, confirm legacy JWT verification remains disabled for this function, then observe response stage or version marker. No new project or credential required. Main and scheduled task unchanged.
+
+## 2026-12-07 — DEV-007: Hosted gateway positive authentication
+
+**Evidence:** owner supplied a dashboard screenshot after redeploying the revised login function showing HTTP 200, issuance of an access token and 3600-second expiry. The checked-in function returns success only after upstream Auth and the owner RPC succeed. This is screenshot-supported hosted positive-path acceptance, not independently replayed by the assistant. The earlier 401 no longer occurs on the demonstrated path; the exact root cause was not isolated because the revision changed multiple configuration-handling behaviors.
+
+**Files:** documentation only in this milestone; gateway revision cfdc9171fe37ef1c6531ca3e2d162639c2db9512. No credentials, token contents, or owner identifiers recorded.
+
+**Remaining:** configure development frontend with public connection parameters only; test real browser login, wrong-password rejection, unauthenticated direct API access, logout, expiry and rate limits. Rotate exposed development password before storing sensitive records and address previously flagged administrator key. Do not merge main or change production automation before owner approval and acceptance.
