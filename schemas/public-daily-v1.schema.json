@@ -521,6 +521,16 @@
               "type": "null"
             }
           ]
+        },
+        "editorial_score": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorial_score"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -541,7 +551,36 @@
         "confidence",
         "confidence_reason",
         "connections",
-        "new_development"
+        "new_development",
+        "editorial_score"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "category": {
+                "const": "supplement"
+              }
+            },
+            "required": [
+              "category"
+            ]
+          },
+          "then": {
+            "properties": {
+              "editorial_score": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "editorial_score": {
+                "$ref": "#/$defs/editorial_score"
+              }
+            }
+          }
+        }
       ]
     },
     "node": {
@@ -859,6 +898,84 @@
         "source_ids",
         "horizon_months",
         "confidence"
+      ]
+    },
+    "editorial_score": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "policy": {
+          "const": "si6-editorial-v1"
+        },
+        "ratings": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "engineering_innovation": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 10,
+              "multipleOf": 0.1
+            },
+            "architecture_impact": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 10,
+              "multipleOf": 0.1
+            },
+            "data_completeness": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 10,
+              "multipleOf": 0.1
+            }
+          },
+          "required": [
+            "engineering_innovation",
+            "architecture_impact",
+            "data_completeness"
+          ]
+        },
+        "rationale": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "engineering_innovation": {
+              "type": "string",
+              "minLength": 1
+            },
+            "architecture_impact": {
+              "type": "string",
+              "minLength": 1
+            },
+            "data_completeness": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "engineering_innovation",
+            "architecture_impact",
+            "data_completeness"
+          ]
+        },
+        "total_tenths": {
+          "type": "integer",
+          "minimum": 225,
+          "maximum": 300
+        },
+        "rank": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        }
+      },
+      "required": [
+        "policy",
+        "ratings",
+        "rationale",
+        "total_tenths",
+        "rank"
       ]
     }
   }
