@@ -148,3 +148,11 @@ Keep public engineering logs separate from private operational diagnostics and p
 **Changes:** `intelligence.html` 140cd64056abafcc1f5c316779a103567aa5f472.
 
 **Tests:** static section order verified; all other page content unchanged. Browser refresh verification pending. Main, authentication and scheduled task unchanged.
+
+## 2026-12-07 — DEV-013: Local preview acceptance checkpoint
+
+**Evidence:** after the request to test all three restricted department entrances and relocking on logout, owner reported that the local preview works. Record as user-reported browser smoke-test success; individual outcomes and network traces were not independently inspected. Earlier hosted positive authentication and SQL role tests remain recorded in DEV-004 and DEV-007.
+
+**Changes:** log only. Portal and department layout remain as in DEV-011/012; committed login configuration stays disabled. No main merge or scheduled task change.
+
+**Remaining:** explicit negative HTTP tests, session-expiry/rate-limit verification and credential hygiene before sensitive private data or production release. Verify the scheduled V3 end-to-end delivery before production pipeline changes. Next business development priority: Annotation (optional independent ratings, notes and bookmarks).
