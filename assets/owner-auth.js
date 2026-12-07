@@ -1,0 +1,101 @@
+'use strict';
+// Initial single-page auth: no persistent tokens, no third-party script, no signup.
+// All server data requests must use authenticated access token and RLS, never UI visibility.
+(() => {
+  const $ = id => document.getElementById(id);
+  const form = $('login'), workspace = $('workspace'), status = $('status');
+  const email = $('email'), password = $('password'), submit = $('submit'), logout = $('logout');
+  let config = null, accessToken = null, expiresAt = 0, timer = null, busy = false;
+  const setStatus = text => { status.textContent = text; };
+  function lock(message) {
+    accessToken = null; expiresAt = 0; clearTimeout(timer); timer = null;
+    workspace.hidden = true; password.value = ''; form.hidden = !config;
+    email.disabled = password.disabled = submit.disabled = !config || busy;
+    setStatus(message);
+  }
+  async function request(path, {token = null, body = {}, method = 'POST'} = {}) {
+    if (!config) throw Error('not configured');
+    const headers = {'apikey': config.publishableKey, 'Content-Type': 'application/json'};
+    if (token) headers.Authorization = 'Bearer ' + token;
+    const response = await fetch(config.supabaseUrl + path, {
+      method, headers, body: method === 'GET' ? undefined : JSON.stringify(body),
+      credentials: 'omit', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer',
+      signal: AbortSignal.timeout(15000)
+    });
+    if (!response.ok) throw Error('request rejected');
+    if (response.status === 204 || response.headers.get('content-length') === '0') return null;
+    const text = await response.text(); return text ? JSON.parse(text) : null;
+  }
+  async function revoke(token) {
+    if (token) await request('/auth/v1/logout?scope=local', {token});
+  }
+  async function verifyOwner(token) {
+    return (await request('/rest/v1/rpc/si6_is_owner', {token})) === true;
+  }
+  function expireIfNeeded() {
+    if (accessToken && Date.now() >= expiresAt) lock('会话已过期，请重新登录。');
+  }
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!config || busy || accessToken) return;
+    busy = true; email.disabled = password.disabled = submit.disabled = true;
+    const credentials = {email: email.value.trim(), password: password.value};
+    password.value = '';
+    setStatus('正在验证身份。');
+    let issued = null;
+    try {
+      const session = await request('/auth/v1/token?grant_type=password', {body: credentials});
+      credentials.password = '';
+      issued = typeof session?.access_token === 'string' ? session.access_token : null;
+      const expiry = Number(session?.expires_at || (Date.now()/1000 + Number(session?.expires_in))) * 1000;
+      if (!issued || !Number.isFinite(expiry) || expiry <= Date.now() || !(await verifyOwner(issued))) {
+        throw Error('not authorized');
+      }
+      // Limit the local session to one hour even if a server grants a longer lifetime.
+      accessToken = issued; expiresAt = Math.min(expiry, Date.now() + 3600000);
+      timer = setTimeout(expireIfNeeded, Math.max(0, expiresAt - Date.now()));
+      form.hidden = true; workspace.hidden = false;
+      setStatus('已通过所有者身份及数据库授权检查。');
+    } catch {
+      if (issued) { try { await revoke(issued); } catch {} }
+      lock('登录未通过：请检查账号密码、网络或所有者授权配置。');
+    } finally {
+      credentials.password = ''; busy = false;
+      if (!accessToken) email.disabled = password.disabled = submit.disabled = !config;
+    }
+  });
+  logout.addEventListener('click', async () => {
+    if (busy) return;
+    busy = true; const token = accessToken;
+    lock('已锁定本地工作区，正在结束服务器会话。');
+    try {
+      await revoke(token); setStatus('已退出登录。');
+    } catch {
+      setStatus('本地已退出，但服务器会话结束未确认；访问令牌到期前仍可能有效。');
+    } finally {
+      busy = false; email.disabled = password.disabled = submit.disabled = !config;
+    }
+  });
+  // The browser never treats a stored token or an email match as owner authorization.
+  // Re-check expiry on returning to a throttled/background tab.
+  document.addEventListener('visibilitychange', expireIfNeeded);
+  window.addEventListener('pageshow', e => { if (e.persisted) lock('页面已恢复，请重新登录。'); });
+  (async () => {
+    try {
+      const response = await fetch('./config.json', {cache:'no-store', credentials:'omit', redirect:'error'});
+      if (!response.ok) throw Error('config');
+      const c = await response.json();
+      // Only the hosted project origin and modern publishable key are accepted.
+      // Reject arbitrary URLs, paths, legacy JWTs and all privileged keys.
+      if (c.enabled !== true ||
+          typeof c.supabaseUrl !== 'string' || !/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(c.supabaseUrl) ||
+          typeof c.publishableKey !== 'string' || !/^sb_publishable_[A-Za-z0-9_-]+$/.test(c.publishableKey)) {
+        throw Error('disabled');
+      }
+      config = {supabaseUrl:c.supabaseUrl, publishableKey:c.publishableKey};
+      lock('请输入唯一所有者账号。');
+    } catch {
+      config = null; lock('内部工作区尚未启用：认证服务配置及安全验收未完成。');
+    }
+  })();
+})();
