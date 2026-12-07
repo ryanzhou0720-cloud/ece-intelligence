@@ -5,7 +5,7 @@
   const $ = id => document.getElementById(id);
   const form = $('login'), workspace = $('workspace'), status = $('status');
   const password = $('password'), submit = $('submit'), logout = $('logout');
-  const bureauTitles = Object.freeze({prediction:'02 / 研判处', annotation:'05 / 评注处', review:'06 / 复盘处'});
+  const bureauTitles = Object.freeze({prediction:'04 / 研判处', annotation:'05 / 评注处', review:'06 / 复盘处'});
   const selected = new URLSearchParams(window.location.search).get('bureau');
   const descriptions = Object.freeze({prediction:'技术预测与职业研判', annotation:'个人评分、批注与收藏', review:'月度及年度情报复盘'});
   if (Object.hasOwn(bureauTitles, selected)) {
