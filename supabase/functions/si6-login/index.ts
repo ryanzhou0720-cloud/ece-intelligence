@@ -7,13 +7,24 @@ Deno.serve(async (req) => {
     'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'apikey, content-type, authorization, x-client-info'});
   if (origins.has(origin)) headers.set('Access-Control-Allow-Origin',origin);
   const reply = (status, body) => new Response(JSON.stringify(body), {status,headers});
+  headers.set('X-SI6-Version','2');
+  headers.set('Access-Control-Expose-Headers','X-SI6-Version');
+  const fail = (status, error, stage) => {
+    console.warn(JSON.stringify({event:'si6_login_rejected',stage,status}));
+    return reply(status,{error,stage});
+  };
   if (origin && !origins.has(origin)) return reply(403,{error:'access denied'});
   if (req.method === 'OPTIONS') return new Response(null,{status:204,headers});
   if (req.method !== 'POST') return reply(405,{error:'method not allowed'});
-  const url = Deno.env.get('SUPABASE_URL');
-  const key = Deno.env.get('SI6_PUBLISHABLE_KEY');
-  const email = Deno.env.get('SI6_OWNER_EMAIL');
-  if (!url || !key || !key.startsWith('sb_publishable_') || !email) return reply(503,{error:'login unavailable'});
+  const url = Deno.env.get('SUPABASE_URL')?.trim().replace(/\/$/,'');
+  // Use the platform-provisioned default public key, avoiding manual copies.
+  let defaultKey = '';
+  try { defaultKey = JSON.parse(Deno.env.get('SUPABASE_PUBLISHABLE_KEYS') || '{}').default || ''; } catch {}
+  const key = (defaultKey || Deno.env.get('SI6_PUBLISHABLE_KEY') || '').trim();
+  const email = Deno.env.get('SI6_OWNER_EMAIL')?.trim().toLowerCase();
+  if (!url || !/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url) ||
+      !/^sb_publishable_[A-Za-z0-9_-]+$/.test(key) || !email)
+    return fail(503,'login unavailable','configuration');
   try {
     if (!req.headers.get('content-type')?.toLowerCase().startsWith('application/json')) return reply(400,{error:'invalid request'});
     // Bound the body size even when Content-Length is absent.
@@ -32,16 +43,23 @@ Deno.serve(async (req) => {
       method:'POST',headers:{apikey:key,'Content-Type':'application/json'},
       body:JSON.stringify({email,password:data.password}),signal:AbortSignal.timeout(10000),redirect:'error'
     });
-    if(auth.status===429) return reply(429,{error:'try again later'});
-    if(!auth.ok) return reply(auth.status>=500?503:401,{error:'login denied'});
+    if(auth.status===429) return fail(429,'try again later','auth_rate_limit');
+    if(!auth.ok) {
+      // Log only HTTP status and allowlisted provider error codes, never request data.
+      const detail = await auth.json().catch(()=>null);
+      const code = detail?.error_code || detail?.code;
+      const allowed = ['invalid_credentials','email_not_confirmed','email_provider_disabled','user_banned','captcha_failed','validation_failed'];
+      console.warn(JSON.stringify({event:'si6_auth_upstream',status:auth.status,code:allowed.includes(code)?code:'other'}));
+      return fail(auth.status>=500?503:401,'login denied','auth');
+    }
     const session=await auth.json();
     if(typeof session.access_token!=='string'||!Number.isFinite(session.expires_in)||session.expires_in<=0) return reply(503,{error:'login unavailable'});
     const check=await fetch(url+'/rest/v1/rpc/si6_is_owner',{
       method:'POST',headers:{apikey:key,Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},
       body:'{}',signal:AbortSignal.timeout(10000),redirect:'error'
     });
-    if(!check.ok || await check.json()!==true) return reply(403,{error:'login denied'});
+    if(!check.ok || await check.json()!==true) return fail(403,'login denied','owner_check');
     // Never return user metadata, email, refresh token or upstream errors.
     return reply(200,{access_token:session.access_token,expires_in:session.expires_in});
-  } catch {return reply(400,{error:'login request failed'});}
+  } catch {return fail(400,'login request failed','request_or_network');}
 });
