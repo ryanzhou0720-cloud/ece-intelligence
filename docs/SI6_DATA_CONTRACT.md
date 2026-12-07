@@ -7,15 +7,15 @@ Silicon Intelligence 6 / 矽情六处. One shared intelligence engine; single-ow
 | Department | Anonymous | Owner |
 | --- | --- | --- |
 | 01 Intelligence | Read public reports | Read + private interactions |
-| 02 Prediction & Career | No private records | Full prediction ledger and career implications |
-| 03 Technology Radar | Read public technology states | Read + private watchlist |
-| 04 Knowledge Graph | Read public evidence-based relations | Read + private annotations |
+| 02 Technology Radar | Read public technology states | Read + private watchlist |
+| 03 Knowledge Graph | Read public evidence-based relations | Read + private annotations |
+| 04 Prediction & Career | No private records | Full prediction ledger and career implications |
 | 05 Annotation | No private records | Optional independent ratings and notes |
 | 06 Review | No private records | Monthly and annual review |
 
 GitHub Pages is the public static frontend. EVERY branch of this public repository is public, not only main. Do not commit private records, credentials, real owner identity, personalized career judgments, private reviews or private forecasts on any branch. No registration, invitation, multi-user UI, roles or social features. Supabase Auth and PostgreSQL with server-enforced row-level security will be provisioned separately. An owner UUID fixed by trusted setup is required in policies in addition to authentication; authenticated alone is not authorization. The frontend may contain only the public URL and publishable key, never a privileged key. Login hiding is not security.
 
-Existing public V2 reports contain general conditional technical outlooks; those remain public for compatibility. Department 02's persistent forecast ledger, evaluation history and personalized implications are separate, private data. No inference from public reading behavior or private annotations is exposed.
+Existing public V2 reports contain general conditional technical outlooks; those remain public for compatibility. Department 04's persistent forecast ledger, evaluation history and personalized implications are separate, private data. No inference from public reading behavior or private annotations is exposed.
 
 ## 2. Public files and daily production
 
