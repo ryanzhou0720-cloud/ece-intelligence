@@ -122,3 +122,11 @@ Keep public engineering logs separate from private operational diagnostics and p
 **Tests actually run:** static checks passed for exactly two groups of three links, expected ordering, unchanged original link markup and unchanged archive JavaScript. Homepage render before this layout change supported by owner screenshot; revised browser appearance and real private login not yet verified. No authentication code, configuration, report files, production branch or scheduled task changed.
 
 **Next:** refresh local preview with updated homepage; test real password gate for all three restricted entrances and logout. Keep private data empty until release security checks pass.
+
+## 2026-12-07 — DEV-010: Sequential department renumbering
+
+**Decision:** owner clarified numbering must follow the two rows sequentially. Supersedes DEV-009's decision to retain original display numbers. New mapping: 01 Intelligence, 02 Technology Radar, 03 Knowledge Graph, 04 Prediction & Career, 05 Annotation, 06 Review. Stable route slugs, database tables and permissions unchanged.
+
+**Changes:** `index.html` b11437ff68120f4beffd42dda32f0b6628e981a4; `assets/owner-auth.js` 9c401c1323e89cb88e3ba3249db8e10d563eef27; `docs/SI6_DATA_CONTRACT.md` 70502d6ad92a703e39647155b24b42bc77afb5e4.
+
+**Tests:** static verification passed for sequential numbers, row access classification, prediction workspace title and updated contract mapping; JS syntax passed. Updated browser rendering and real login still pending. Main and scheduled production task unchanged.
