@@ -130,3 +130,13 @@ Keep public engineering logs separate from private operational diagnostics and p
 **Changes:** `index.html` b11437ff68120f4beffd42dda32f0b6628e981a4; `assets/owner-auth.js` 9c401c1323e89cb88e3ba3249db8e10d563eef27; `docs/SI6_DATA_CONTRACT.md` 70502d6ad92a703e39647155b24b42bc77afb5e4.
 
 **Tests:** static verification passed for sequential numbers, row access classification, prediction workspace title and updated contract mapping; JS syntax passed. Updated browser rendering and real login still pending. Main and scheduled production task unchanged.
+
+## 2026-12-07 — DEV-011: Portal and public department separation
+
+**Decision:** owner requested a concise portal with six entrances and latest edition only; historical archive belongs to Intelligence, Radar and Graph each have a separate public page. Report methodology moved to Intelligence; redundant generic owner block removed. Existing report/manifest paths and restricted route slugs retained. Root-level HTML pages chosen to simplify relative report links on GitHub Pages.
+
+**Changes:** `assets/public-reports.js` 1d0490c1373da8e569b6fca57e5a5b1e6856b9a7; `intelligence.html` c2beb17e27c1280ff265789649a40c8494f4717d; `radar.html` e0f40199ba122b2bb3884c9e34890100da6e8ebf; `graph.html` 73c42e80d2774999b7786e51445179666fbe3f65; `index.html` e7bf0adcc08933d0723d5ac02410a26a0d898c1d; `docs/SI6_DATA_CONTRACT.md` f64d6b9b391d1088ef7dd00488be55c96b724a60.
+
+**Tests:** static page section and navigation checks passed; shared report JavaScript syntax passed; simulated DOM with the actual two-record development manifest showed latest report correctly on both portal and Intelligence, both archive entries and empty-search state on Intelligence. No real browser render of this revision yet. Radar and Graph are honest empty-state scaffolds, not implemented data views. No report files, manifest, authentication, main or production automation modified.
+
+**Next:** refresh local preview files, verify navigation and private login, then build functional department content.
