@@ -4,13 +4,13 @@
 (() => {
   const $ = id => document.getElementById(id);
   const form = $('login'), workspace = $('workspace'), status = $('status');
-  const email = $('email'), password = $('password'), submit = $('submit'), logout = $('logout');
+  const password = $('password'), submit = $('submit'), logout = $('logout');
   let config = null, accessToken = null, expiresAt = 0, timer = null, busy = false;
   const setStatus = text => { status.textContent = text; };
   function lock(message) {
     accessToken = null; expiresAt = 0; clearTimeout(timer); timer = null;
     workspace.hidden = true; password.value = ''; form.hidden = !config;
-    email.disabled = password.disabled = submit.disabled = !config || busy;
+    password.disabled = submit.disabled = !config || busy;
     setStatus(message);
   }
   async function request(path, {token = null, body = {}, method = 'POST'} = {}) {
@@ -38,8 +38,8 @@
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (!config || busy || accessToken) return;
-    busy = true; email.disabled = password.disabled = submit.disabled = true;
-    const credentials = {email: email.value.trim(), password: password.value};
+    busy = true; password.disabled = submit.disabled = true;
+    const credentials = {email: config.ownerLogin, password: password.value};
     password.value = '';
     setStatus('正在验证身份。');
     let issued = null;
@@ -58,10 +58,10 @@
       setStatus('已通过所有者身份及数据库授权检查。');
     } catch {
       if (issued) { try { await revoke(issued); } catch {} }
-      lock('登录未通过：请检查账号密码、网络或所有者授权配置。');
+      lock('无法验证访问密码，请重试或检查认证服务。');
     } finally {
       credentials.password = ''; busy = false;
-      if (!accessToken) email.disabled = password.disabled = submit.disabled = !config;
+      if (!accessToken) password.disabled = submit.disabled = !config;
     }
   });
   logout.addEventListener('click', async () => {
@@ -73,7 +73,7 @@
     } catch {
       setStatus('本地已退出，但服务器会话结束未确认；访问令牌到期前仍可能有效。');
     } finally {
-      busy = false; email.disabled = password.disabled = submit.disabled = !config;
+      busy = false; password.disabled = submit.disabled = !config;
     }
   });
   // The browser never treats a stored token or an email match as owner authorization.
@@ -89,11 +89,12 @@
       // Reject arbitrary URLs, paths, legacy JWTs and all privileged keys.
       if (c.enabled !== true ||
           typeof c.supabaseUrl !== 'string' || !/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(c.supabaseUrl) ||
+          typeof c.ownerLogin !== 'string' || !/^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(c.ownerLogin) ||
           typeof c.publishableKey !== 'string' || !/^sb_publishable_[A-Za-z0-9_-]+$/.test(c.publishableKey)) {
         throw Error('disabled');
       }
-      config = {supabaseUrl:c.supabaseUrl, publishableKey:c.publishableKey};
-      lock('请输入唯一所有者账号。');
+      config = {supabaseUrl:c.supabaseUrl, publishableKey:c.publishableKey, ownerLogin:c.ownerLogin};
+      lock('内容仅开发者可见。请输入访问密码。');
     } catch {
       config = null; lock('内部工作区尚未启用：认证服务配置及安全验收未完成。');
     }
