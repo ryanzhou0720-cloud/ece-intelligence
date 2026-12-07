@@ -112,3 +112,13 @@ Keep public engineering logs separate from private operational diagnostics and p
 **Tests actually run:** 8/8 simulated frontend cases passed: three selected departments, wrong password, non-owner, disabled configuration, logout and expiry. Static checks confirmed all three home links and the required workspace DOM IDs. JS syntax passed. Mocked DOM/network/clock; browser/CORS and real negative HTTP tests not performed. Public-key screenshot transcription matched the previously displayed SHA-256 digest locally; no key or digest recorded here.
 
 **Next:** run local preview with the public connection configuration and no private records; verify real browser behavior before implementing annotation and other business functions. Resolve exposed development credential and administrator key hygiene before private data or release. Main and production automation unchanged.
+
+## 2026-12-07 — DEV-009: Public and owner department grouping
+
+**Objective:** owner requested public departments on the first row and locked departments on the second row after showing a successful local homepage render. Preserve stable department numbers and all existing routes. Top navigation follows the same grouping order. Separate semantic groups have concise labels and responsive single-column layout on narrow screens.
+
+**Changes:** `index.html` commit 88c331dee6f9f8a16122a769d0e35f99b558b449.
+
+**Tests actually run:** static checks passed for exactly two groups of three links, expected ordering, unchanged original link markup and unchanged archive JavaScript. Homepage render before this layout change supported by owner screenshot; revised browser appearance and real private login not yet verified. No authentication code, configuration, report files, production branch or scheduled task changed.
+
+**Next:** refresh local preview with updated homepage; test real password gate for all three restricted entrances and logout. Keep private data empty until release security checks pass.
