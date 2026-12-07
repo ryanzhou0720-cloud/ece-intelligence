@@ -23,7 +23,7 @@
     const response = await fetch(config.supabaseUrl + path, {
       method, headers, body: method === 'GET' ? undefined : JSON.stringify(body),
       credentials: 'omit', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer',
-      signal: AbortSignal.timeout(15000)
+      signal: AbortSignal.timeout(25000)
     });
     if (!response.ok) throw Error('request rejected');
     if (response.status === 204 || response.headers.get('content-length') === '0') return null;
@@ -42,12 +42,12 @@
     event.preventDefault();
     if (!config || busy || accessToken) return;
     busy = true; password.disabled = submit.disabled = true;
-    const credentials = {email: config.ownerLogin, password: password.value};
+    const credentials = {password: password.value};
     password.value = '';
     setStatus('正在验证身份。');
     let issued = null;
     try {
-      const session = await request('/auth/v1/token?grant_type=password', {body: credentials});
+      const session = await request('/functions/v1/si6-login', {body: credentials});
       credentials.password = '';
       issued = typeof session?.access_token === 'string' ? session.access_token : null;
       const expiry = Number(session?.expires_at || (Date.now()/1000 + Number(session?.expires_in))) * 1000;
@@ -92,11 +92,10 @@
       // Reject arbitrary URLs, paths, legacy JWTs and all privileged keys.
       if (c.enabled !== true ||
           typeof c.supabaseUrl !== 'string' || !/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(c.supabaseUrl) ||
-          typeof c.ownerLogin !== 'string' || !/^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(c.ownerLogin) ||
           typeof c.publishableKey !== 'string' || !/^sb_publishable_[A-Za-z0-9_-]+$/.test(c.publishableKey)) {
         throw Error('disabled');
       }
-      config = {supabaseUrl:c.supabaseUrl, publishableKey:c.publishableKey, ownerLogin:c.ownerLogin};
+      config = {supabaseUrl:c.supabaseUrl, publishableKey:c.publishableKey};
       lock('内容仅开发者可见。请输入访问密码。');
     } catch {
       config = null; lock('内部工作区尚未启用：认证服务配置及安全验收未完成。');
