@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>SI6 · Owner Workspace</title>
+<style>:root{color-scheme:dark;--bg:#101b29;--panel:#1a2a3d;--line:#3a5067;--ink:#edf4fb;--muted:#afc0d2;--accent:#a9d4fc}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,sans-serif}main{max-width:680px;margin:0 auto;padding:32px 20px}header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}a{color:var(--accent)}.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:24px;margin-top:20px}.muted,small{color:var(--muted)}label{display:block;margin:12px 0 4px}input,button{font:inherit;width:100%;border:1px solid var(--line);padding:10px;border-radius:6px}input{background:var(--bg);color:var(--ink)}button{margin-top:18px;background:var(--accent);color:#14283d;font-weight:700;cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}h1,h2{line-height:1.25}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tile{border:1px solid var(--line);padding:12px;border-radius:8px}[hidden]{display:none!important}#status{overflow-wrap:anywhere}@media(max-width:540px){.grid{grid-template-columns:1fr}.panel{padding:18px}}</style></head>
+<body><main><header><strong>SI6 / 矽情六处</strong><a href="../index.html">返回公开情报</a></header>
+<section class="panel"><small>OWNER ONLY · SINGLE ACCOUNT</small><h1>内部情报工作区</h1>
+<p id="status" role="status" aria-live="polite">正在检查认证配置。</p>
+<form id="login" method="post" hidden><label for="email">邮箱账号</label><input id="email" type="email" autocomplete="username" required disabled>
+<label for="password">密码</label><input id="password" type="password" autocomplete="current-password" required disabled>
+<button id="submit" type="submit" disabled>登录</button><p class="muted">仅限预先配置的所有者；不开放注册。初期每次刷新或会话过期均需重新登录。密码恢复由认证平台处理。</p></form>
+<noscript><p>需要启用 JavaScript。未认证时不显示任何个人记录。</p></noscript>
+<div id="workspace" hidden><h2>所有者工作区</h2><p class="muted">认证服务已确认唯一所有者身份。以下入口为开发框架，个人数据功能尚未上线。</p><div class="grid"><div class="tile">01 · 情报处</div><div class="tile">02 · 研判处</div><div class="tile">03 · 技术处</div><div class="tile">04 · 关系处</div><div class="tile">05 · 评注处</div><div class="tile">06 · 复盘处</div></div><button id="logout" type="button">退出登录</button></div>
+</section><p class="muted">不在浏览器存储密码或持久化登录令牌。私有数据库权限由服务器验证。</p></main><script src="../assets/owner-auth.js" defer></script></body></html>
