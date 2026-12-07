@@ -60,3 +60,19 @@ Append a new entry for each meaningful change. Format:
 - Next action and production impact
 
 Keep public engineering logs separate from private operational diagnostics and personal information. Never record secrets. Do not claim a deployment or test succeeded without evidence. Read this log, the data contract, and the current branch diff at the start of a new development/support session. Preserve previous entries; append corrections rather than rewriting history.
+
+## 2026-12-07 — DEV-004: Database role acceptance and private identity gateway
+
+**Objective:** complete database setup and retain password-only login without a public owner email. Owner reported successful schema migration, owner binding and execution of the database role-simulation acceptance script. Reported output: "SI6 simulated owner / guest / non-owner checks passed; transaction rolled back". This is user-reported execution in the hosted SQL Editor, not an independently observed HTTP test. No identifiers or credentials recorded.
+
+**Changes and commit SHAs:**
+- `supabase/functions/si6-login/index.ts`: f95ea0372e53ffa762919207bd836584351de9f7, bc2dd28671644900c328b507e2f8c5e94a1af1c5 — password-only server gateway with owner RPC, bounded input, generic errors and no admin key.
+- `assets/owner-auth.js`: 72f74015d8b7e8fde364cb7a932dbd40f878f873 — use login gateway; keep database owner check.
+- `owner/config.json`: 5143a95364167286429a2852387a68559e7703ae — remove public login identifier; remain disabled.
+- `docs/SI6_AUTH_SETUP.md`: 5add532730566b883e7fd18978ecc222f30367ae — gateway setup and release checks.
+
+**Tests actually run:** 10/10 simulated gateway cases passed (successful owner authentication, wrong password, upstream rate-limit response, non-owner, missing secret, malformed payload, disallowed origin, preflight, disallowed method, oversized body). Frontend JS syntax check passed; config and frontend no longer contain fixed login identifier. Test harness used simulated Deno/fetch/HTTP objects, not a deployed Edge Function; Deno type checking and live HTTPS tests still pending.
+
+**Limitations:** gateway not deployed, browser login disabled; upstream shared rate-limit behavior needs verification. CORS is not access control. Auth and RLS must enforce private access even with direct HTTP requests. No actual private records or passwords added to GitHub.
+
+**Next:** deploy the gateway via the Supabase dashboard, configure server-side secrets privately, verify real login, rejection and session behavior. Continue Annotation after security acceptance. Main and scheduled production task were not changed.
