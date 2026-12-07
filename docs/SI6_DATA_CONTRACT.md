@@ -19,6 +19,8 @@ Existing public V2 reports contain general conditional technical outlooks; those
 
 ## 2. Public files and daily production
 
+- `index.html` is the portal only: brand, six department links grouped 01–03 public and 04–06 restricted, and latest report preview. `intelligence.html` contains the latest report, searchable archive and report methodology. `radar.html` and `graph.html` are separate public department pages. Restricted departments retain the password gate at `owner/index.html?bureau=...`. All report links remain at the existing root-relative-to-page `reports/YYYY-MM-DD.html` paths. No private data on the portal.
+
 - index.html, manifest.json and reports/YYYY-MM-DD.html retain their paths; preserve all historical report files and manifest fields. Keep edition values compatible with the existing site.
 - intelligence/YYYY-MM-DD.json: one daily public bundle validated against schemas/public-daily-v1.schema.json. It is the source for the day's report, technical changes and graph changes. Daily publication will be extended only after production acceptance.
 - Optional future public derived index: intelligence/index.json (dates and bundle paths). Generate from published bundles, not from private records.
