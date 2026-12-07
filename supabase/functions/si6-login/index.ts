@@ -3,9 +3,9 @@
 const origins = new Set(['https://ryanzhou0720-cloud.github.io','http://localhost:8000','http://127.0.0.1:8000']);
 Deno.serve(async (req) => {
   const origin = req.headers.get('origin') || '';
-  const headers = {'Content-Type':'application/json','Cache-Control':'no-store','Vary':'Origin',
-    'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'apikey, content-type, authorization, x-client-info'};
-  if (origins.has(origin)) headers['Access-Control-Allow-Origin'] = origin;
+  const headers = new Headers({'Content-Type':'application/json','Cache-Control':'no-store','Vary':'Origin',
+    'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'apikey, content-type, authorization, x-client-info'});
+  if (origins.has(origin)) headers.set('Access-Control-Allow-Origin',origin);
   const reply = (status, body) => new Response(JSON.stringify(body), {status,headers});
   if (origin && !origins.has(origin)) return reply(403,{error:'access denied'});
   if (req.method === 'OPTIONS') return new Response(null,{status:204,headers});
