@@ -76,3 +76,11 @@ Keep public engineering logs separate from private operational diagnostics and p
 **Limitations:** gateway not deployed, browser login disabled; upstream shared rate-limit behavior needs verification. CORS is not access control. Auth and RLS must enforce private access even with direct HTTP requests. No actual private records or passwords added to GitHub.
 
 **Next:** deploy the gateway via the Supabase dashboard, configure server-side secrets privately, verify real login, rejection and session behavior. Continue Annotation after security acceptance. Main and scheduled production task were not changed.
+
+## 2026-12-07 — DEV-005: Hosted authentication fault isolation
+
+**Evidence:** owner provided dashboard deployment success for si6-login, custom environment-variable names, gateway HTTP 401 with generic login rejection, and Auth logs with invalid login credentials. Following password maintenance, owner reported three positive database diagnostics (stored hash comparison, confirmed email, owner match) and successful direct HTTPS Auth password login from a local client. These are user-reported hosted test results, not independently replayed by the assistant. No credentials or identifying values recorded.
+
+**Decision:** preserve the existing owner and schema; stop password resets. Compare the Edge Function through the same local HTTP client before changing gateway code. Dashboard testing versus actual client behavior and runtime secret values remain to be isolated. The direct Auth result does not prove gateway authorization or browser acceptance. Prior local administrator reset request was rejected by the provider's secret-key protection; recommend revocation/rotation of the affected key after checking dependencies. No production secrets or private content should be used until credential hygiene and live security gates pass.
+
+**Files:** log only; gateway implementation unchanged from bc2dd28671644900c328b507e2f8c5e94a1af1c5. Main and scheduled production task unchanged.
