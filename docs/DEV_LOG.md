@@ -84,3 +84,13 @@ Keep public engineering logs separate from private operational diagnostics and p
 **Decision:** preserve the existing owner and schema; stop password resets. Compare the Edge Function through the same local HTTP client before changing gateway code. Dashboard testing versus actual client behavior and runtime secret values remain to be isolated. The direct Auth result does not prove gateway authorization or browser acceptance. Prior local administrator reset request was rejected by the provider's secret-key protection; recommend revocation/rotation of the affected key after checking dependencies. No production secrets or private content should be used until credential hygiene and live security gates pass.
 
 **Files:** log only; gateway implementation unchanged from bc2dd28671644900c328b507e2f8c5e94a1af1c5. Main and scheduled production task unchanged.
+
+## 2026-12-07 — DEV-006: Gateway diagnostics revision
+
+**Evidence:** owner reported direct Auth success but local gateway HTTP 401. Local SHA-256 comparison matched the earlier displayed custom public-key digest; this does not establish current runtime secret values. Root cause remains unconfirmed.
+
+**Change:** `supabase/functions/si6-login/index.ts` commit cfdc9171fe37ef1c6531ca3e2d162639c2db9512 uses the platform's default publishable key with existing custom-key fallback, normalizes configuration whitespace, marks responses with version 2, and adds stage-specific failures and allowlisted upstream error-code logging. No credentials, raw upstream response, or identity are logged. Existing owner RPC and RLS remain mandatory.
+
+**Tests:** 7/7 simulated handler cases passed (success, Auth failure, owner failure, rate limit, custom-key fallback, missing configuration, invalid body). JS syntax passed; real Deno deployment and HTTPS acceptance pending. No claim that the 401 has been resolved.
+
+**Next:** redeploy the existing function using the revision, confirm legacy JWT verification remains disabled for this function, then observe response stage or version marker. No new project or credential required. Main and scheduled task unchanged.
