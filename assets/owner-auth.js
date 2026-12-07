@@ -5,11 +5,14 @@
   const $ = id => document.getElementById(id);
   const form = $('login'), workspace = $('workspace'), status = $('status');
   const password = $('password'), submit = $('submit'), logout = $('logout');
+  const bureauTitles = Object.freeze({prediction:'02 / 研判处', annotation:'05 / 评注处', review:'06 / 复盘处'});
+  const selected = new URLSearchParams(window.location.search).get('bureau');
+  if (Object.hasOwn(bureauTitles, selected)) $('gate-title').textContent = bureauTitles[selected];
   let config = null, accessToken = null, expiresAt = 0, timer = null, busy = false;
   const setStatus = text => { status.textContent = text; };
   function lock(message) {
     accessToken = null; expiresAt = 0; clearTimeout(timer); timer = null;
-    workspace.hidden = true; password.value = ''; form.hidden = !config;
+    workspace.hidden = true; $('restriction').hidden = false; password.value = ''; form.hidden = !config;
     password.disabled = submit.disabled = !config || busy;
     setStatus(message);
   }
@@ -54,7 +57,7 @@
       // Limit the local session to one hour even if a server grants a longer lifetime.
       accessToken = issued; expiresAt = Math.min(expiry, Date.now() + 3600000);
       timer = setTimeout(expireIfNeeded, Math.max(0, expiresAt - Date.now()));
-      form.hidden = true; workspace.hidden = false;
+      form.hidden = true; workspace.hidden = false; $('restriction').hidden = true;
       setStatus('已通过所有者身份及数据库授权检查。');
     } catch {
       if (issued) { try { await revoke(issued); } catch {} }
