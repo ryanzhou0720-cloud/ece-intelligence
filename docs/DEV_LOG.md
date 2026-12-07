@@ -140,3 +140,11 @@ Keep public engineering logs separate from private operational diagnostics and p
 **Tests:** static page section and navigation checks passed; shared report JavaScript syntax passed; simulated DOM with the actual two-record development manifest showed latest report correctly on both portal and Intelligence, both archive entries and empty-search state on Intelligence. No real browser render of this revision yet. Radar and Graph are honest empty-state scaffolds, not implemented data views. No report files, manifest, authentication, main or production automation modified.
 
 **Next:** refresh local preview files, verify navigation and private login, then build functional department content.
+
+## 2026-12-07 — DEV-012: Intelligence page section order
+
+**Decision:** owner requested report methodology above the latest edition. Order: methodology, latest edition, historical archive. Homepage and other departments unchanged.
+
+**Changes:** `intelligence.html` 140cd64056abafcc1f5c316779a103567aa5f472.
+
+**Tests:** static section order verified; all other page content unchanged. Browser refresh verification pending. Main, authentication and scheduled task unchanged.
