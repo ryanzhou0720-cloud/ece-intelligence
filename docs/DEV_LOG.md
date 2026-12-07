@@ -102,3 +102,13 @@ Keep public engineering logs separate from private operational diagnostics and p
 **Files:** documentation only in this milestone; gateway revision cfdc9171fe37ef1c6531ca3e2d162639c2db9512. No credentials, token contents, or owner identifiers recorded.
 
 **Remaining:** configure development frontend with public connection parameters only; test real browser login, wrong-password rejection, unauthenticated direct API access, logout, expiry and rate limits. Rotate exposed development password before storing sensitive records and address previously flagged administrator key. Do not merge main or change production automation before owner approval and acceptance.
+
+## 2026-12-07 — DEV-008: Department-specific browser preview
+
+**Decision:** all three restricted links use one password gate and the same owner authorization, with a distinct selected department workspace after authentication. Business content is not implemented yet. Keep the committed configuration disabled and inject only the public URL and publishable key into a local preview copy; no personal login identifier or password in GitHub. No production deployment.
+
+**Changes:** `owner/index.html` 296a421fc034e96d125009cc3471085b03d2aa1c; `assets/owner-auth.js` 67d61f92c38a2bb1fdc954f1599c8ff5768b34d4.
+
+**Tests actually run:** 8/8 simulated frontend cases passed: three selected departments, wrong password, non-owner, disabled configuration, logout and expiry. Static checks confirmed all three home links and the required workspace DOM IDs. JS syntax passed. Mocked DOM/network/clock; browser/CORS and real negative HTTP tests not performed. Public-key screenshot transcription matched the previously displayed SHA-256 digest locally; no key or digest recorded here.
+
+**Next:** run local preview with the public connection configuration and no private records; verify real browser behavior before implementing annotation and other business functions. Resolve exposed development credential and administrator key hygiene before private data or release. Main and production automation unchanged.
