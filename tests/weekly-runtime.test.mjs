@@ -1,9 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,writeFile,mkdir,rm} from 'node:fs/promises';
+import {mkdtemp,writeFile,mkdir,rm,readFile,readdir,stat} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {createApiAnalyzer,localArchive,dateInToronto,policyEnvelope,consumePolicyEnvelope,runApiWeekly} from '../scripts/weekly-runtime.mjs';
+import {createApiAnalyzer,localArchive,dateInToronto,policyEnvelope,consumePolicyEnvelope,runApiWeekly,exportDailyPolicy} from '../scripts/weekly-runtime.mjs';
 import {baseline} from '../scripts/weekly-feedback.mjs';
 const result={analysis:'合成分析',coverage_note:'测试样本',strategy:{...baseline(),technical_detail:'more'},adjustments:[],verification_tasks:[]};
 const opts={apiKey:'synthetic-test-key-not-a-secret',model:'synthetic-model'};
@@ -61,4 +61,17 @@ test('runtime closes session on success and failure, completed retry makes no mo
  assert.equal(calls,0);assert.equal(closes,1);
  await assert.rejects(()=>runApiWeekly({archive,session:{...session,rpc:async()=>{throw Error('synthetic failure')}},analyze:async()=>result}));
  assert.equal(closes,2);
+});
+
+test('daily export is scoped, atomic, private-mode and contains only dated structured preferences',async()=>{
+ const root=await mkdtemp(join(tmpdir(),'si6-policy-'));const target=join(root,'policy.json');let closes=0;
+ const session={rpc:async(name,args)=>{assert.equal(name,'si6_machine_daily_policy');assert.deepEqual(args,{p_date:'2026-12-08'});return result.strategy},close:async()=>{closes++}};
+ try{
+  await exportDailyPolicy({session,date:'2026-12-08',destination:target});
+  const text=await readFile(target,'utf8');assert.deepEqual(JSON.parse(text),policyEnvelope('2026-12-08',result.strategy));assert.equal((await stat(target)).mode&0o777,0o600);
+  assert(!text.includes('合成分析'));assert.deepEqual(await readdir(root),['policy.json']);
+  await assert.rejects(()=>exportDailyPolicy({session:{...session,rpc:async()=>({...result.strategy,raw_feedback:'synthetic forbidden'})},date:'2026-12-08',destination:target}));
+  assert.equal(await readFile(target,'utf8'),text);
+  assert.equal(closes,2);
+ }finally{await rm(root,{recursive:true,force:true});}
 });
