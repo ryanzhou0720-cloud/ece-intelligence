@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {loadArchive,prepareWeekly,executePreparedRun,dailyHints,runWeeklyWithRpc,readDailyHints,finalizeWeeklyWithRpc,CONSOLIDATION_INSTRUCTION} from '../scripts/weekly-runner.mjs';
+import {loadArchive,prepareWeekly,executePreparedRun,dailyHints,runWeeklyWithRpc,readDailyHints,finalizeWeeklyWithRpc,CONSOLIDATION_INSTRUCTION,strategyCoverageEvidence} from '../scripts/weekly-runner.mjs';
 import {baseline} from '../scripts/weekly-feedback.mjs';
 const schema=JSON.parse(readFileSync(new URL('../schemas/public-daily-v1.schema.json',import.meta.url)));
 const issue={date:'2026-12-07',title:'Synthetic issue',summary:'Synthetic context',path:'reports/2026-12-07.html',count:1};
@@ -57,4 +57,29 @@ test('review manifest mismatch fails closed and zero-feedback week skips finaliz
  const options={effectiveWeek:m.effective_week,clock:()=>reviewNow,analyze:async()=>{throw Error('unexpected model')}};
  await assert.rejects(()=>finalizeWeeklyWithRpc({...options,rpc:async(name)=>{if(name!=='si6_machine_weekly_review_begin')writes++;return {...reviewInput,revision_ids:[id(12)]};}}),/acknowledgement mismatch/);
  assert.equal((await finalizeWeeklyWithRpc({...options,rpc:async()=>({status:'skipped'})})).status,'skipped');assert.equal(writes,0);
+});
+
+test('strategy retirement evidence distinguishes coverage from actual application',async()=>{
+  const a=await archive();
+  const previous={...baseline(),priority_topics:['memory','eda'],technical_detail:'more'};
+  const evidence=strategyCoverageEvidence(a,previous);
+  assert.equal(evidence.published_issue_count,1);
+  assert.equal(evidence.verified_bundle_count,1);
+  assert.deepEqual(evidence.topic_coverage,[
+    {topic:'memory',matching_articles:1,last_observed_date:issue.date},
+    {topic:'eda',matching_articles:0,last_observed_date:null}
+  ]);
+  assert.equal(evidence.actual_directive_usage,'unknown');
+  assert.equal(evidence.coverage_is_not_usage,true);
+  const missing=strategyCoverageEvidence({...a,bundleDates:[]},previous);
+  assert.equal(missing.verified_bundle_count,0);
+  assert.equal(missing.actual_directive_usage,'unknown');
+  assert.equal(missing.topic_coverage[0].last_observed_date,null);
+  const prepared=prepareWeekly({archive:a,manifest:{...m,revision_ids:[]},snapshot:[],changes:[],previousStrategy:previous});
+  assert.deepEqual(prepared.payload.strategy_coverage,evidence);
+  assert.equal(prepared.needs_analysis,false);
+  assert.deepEqual(prepared.payload.previous_strategy,previous);
+  assert(!JSON.stringify(dailyHints(previous)).includes('strategy_coverage'));
+  assert.match(CONSOLIDATION_INSTRUCTION,/not age alone/);
+  assert.match(CONSOLIDATION_INSTRUCTION,/not proof/);
 });
