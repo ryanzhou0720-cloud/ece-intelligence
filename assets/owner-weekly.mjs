@@ -1,14 +1,14 @@
-import {outputs,targets,feedback,empty,listOutputs,listTargets,listFeedback,feedbackByTarget,readFeedback,writeFeedback,readOne} from './weekly-core.mjs';
+import {orderWeeklyOutputs,targets,feedback,empty,listOutputs,listTargets,listFeedback,feedbackByTarget,readFeedback,writeFeedback,readOne} from './weekly-core.mjs';
 const el=(tag,t,cls)=>{const e=document.createElement(tag);if(t!=null)e.textContent=t;if(cls)e.className=cls;return e;};
 const btn=(t,fn)=>{const b=el('button',t);b.type='button';b.addEventListener('click',fn);return b;};
 const opt=(t,v)=>{const o=el('option',t);o.value=v;return o;};
 const rpc=(name,body={})=>({path:'/rest/v1/rpc/'+name,method:'POST',body});
-const states={ready:'已生成',proposed:'待启用',active:'已启用',superseded:'历史版本'};
+const states={ready:'已生成',proposed:'待启用',active:'已生效版本',superseded:'历史版本'};
 export function mountWeekly(root,api,kind){
   let active=true,epoch=0,rows=[],current=null,dirty=false,busy=false,editors=[];
   const alive=g=>active&&g===epoch;
   const heading=el('h3',kind==='analysis'?'每周分析':'调整策略');
-  const note=el('p','这里只显示实际生成的结果；可选反馈将在下一次分析中处理。','muted');
+  const note=el('p','这里只显示实际生成的结果；周一09:00前对当前待启用方案的反馈可进入本周定稿，其余反馈进入下一次分析。','muted');
   const status=el('p','尚未读取。','muted');status.setAttribute('role','status');
   const select=el('select');select.setAttribute('aria-label',kind==='analysis'?'分析版本':'策略版本');
   const body=el('section');
@@ -21,12 +21,12 @@ export function mountWeekly(root,api,kind){
     const g=++epoch;clear();current=null;rows=[];select.replaceChildren();lock(true);
     status.textContent='正在读取每周结果。';
     try{
-      const all=outputs(await api(listOutputs(kind)));if(!alive(g))return;
-      rows=all.filter(x=>x.kind===kind);
+      const all=orderWeeklyOutputs(await api(listOutputs(kind)),kind);if(!alive(g))return;
+      rows=all;
       select.replaceChildren(...rows.map((x,i)=>opt(x.week_start+' · '+states[x.status]+' · 版本 '+(x.version_id.slice(0,8)),String(i))));
       if(!rows.length){status.textContent=kind==='analysis'?'暂无每周分析结果。':'暂无调整策略。';lock(false);return;}
       await choose(0);
-    }catch{if(alive(g)){status.textContent='每周结果读取失败，请检查 Migration 003 或网络。';lock(false);}}
+    }catch{if(alive(g)){status.textContent='每周结果读取失败，请检查连接或服务状态。';lock(false);}}
   }
   async function choose(index){
     if(!rows[index])return;
@@ -44,7 +44,7 @@ export function mountWeekly(root,api,kind){
         if(p){
           const names={digital_design:'数字设计',computer_architecture:'计算机体系结构',memory:'存储',interconnect:'互连',eda:'EDA',physical_design:'物理设计',process:'工艺',packaging:'封装',ai_hardware:'AI 硬件',hardware_security:'硬件安全',industry:'产业'};
           const fields={technical_detail:'技术分析深度',prerequisite_explanations:'基础知识解释',engineering_tradeoffs:'工程取舍',quantitative_evidence:'定量证据',verification_focus:'事实核查'};
-          if(!Array.isArray(p.priority_topics)||p.priority_topics.some(x=>!Object.hasOwn(names,x))||Object.keys(fields).some(k=>!['standard','more'].includes(p[k])))throw Error('policy display');
+          if(Object.keys(p).length!==6||!Array.isArray(p.priority_topics)||p.priority_topics.length>4||new Set(p.priority_topics).size!==p.priority_topics.length||p.priority_topics.some(x=>!Object.hasOwn(names,x))||Object.keys(fields).some(k=>!['standard','more'].includes(p[k])))throw Error('policy display');
           const section=el('section',null,'weekly-card');
           section.append(el('h4','实际结构化策略'),el('p','关注优先级：'+(p.priority_topics.map(x=>names[x]).join('、')||'无额外优先领域')));
           for(const [k,label] of Object.entries(fields))section.append(el('p',label+'：'+(p[k]==='more'?'加强':'标准')));
@@ -52,7 +52,7 @@ export function mountWeekly(root,api,kind){
         }
       }
       ts.forEach((t,i)=>render(t,values[i],g,current.version_id));
-      status.textContent='可选反馈会在下一次每周分析中处理，不需要审批策略。';
+      status.textContent='可选反馈按周日分析及周一审阅截止时间处理，不需要审批策略。';
     }catch{if(alive(g)){clear();status.textContent='版本或反馈读取失败；不会覆盖已有记录。';}}
     finally{if(alive(g))lock(false);}
   }
