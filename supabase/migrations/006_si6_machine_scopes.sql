@@ -43,6 +43,10 @@ begin
  perform si6_private.require_machine('weekly');
  perform pg_catalog.pg_advisory_xact_lock(61020,4);
  if (select paused from si6_private.adaptation_control where singleton) then raise exception 'adaptation paused'; end if;
+ -- Roll an unfinished earlier week forward without consuming its feedback.
+ -- Any invalid future-week request rolls back this update with the failed begin.
+ update si6_private.weekly_runs x set status='abandoned',finished_at=clock_timestamp()
+ from si6_private.owner_account o where x.owner_id=o.owner_id and x.status='open' and x.effective_week<p_week;
  r:=si6_private.begin_weekly_run(p_week);
  select status,strategy_id into strict st,sid from si6_private.weekly_runs where run_id=r;
  if st='open' then return si6_private.weekly_run_manifest(r)||jsonb_build_object('status',st); end if;
@@ -64,11 +68,13 @@ begin
  select coalesce(jsonb_agg(to_jsonb(j) order by j.sequence),'[]'::jsonb) into snap from si6_private.weekly_run_snapshot(p_run) j
  where (j.kind='issue' and j.target_id=any(array(select d::text from unnest(p_issue_dates) d))) or (j.kind='article' and j.target_id=any(p_article_ids));
  -- Context is sourced from the immutable version and target, not from the owner's text.
- select coalesce(jsonb_agg(to_jsonb(j)||case when j.kind in ('analysis','strategy') then jsonb_build_object('context',case when t.target_key='overall' then left(s.summary,6000) else left(t.label||': '||coalesce(t.detail,''),6000) end) else '{}'::jsonb end order by j.sequence),'[]'::jsonb),
+ select coalesce(jsonb_agg(to_jsonb(j)||case when j.kind in ('analysis','strategy') then jsonb_build_object('context',case when length(ctx.text)>6000 then left(ctx.text,5960)||' [context excerpt; see version in SI6]' else ctx.text end) else '{}'::jsonb end order by j.sequence),'[]'::jsonb),
  coalesce(bool_or(j.kind in ('analysis','strategy') and t.target_key is null),false)
  into changes,missing_context from si6_private.weekly_run_changes(p_run) j
  left join public.si6_weekly_targets t on t.owner_id=r.owner_id and t.version_id::text||'/'||t.target_key=j.target_id and t.kind=j.kind
- left join public.si6_weekly_outputs s on s.owner_id=t.owner_id and s.version_id=t.version_id;
+ left join public.si6_weekly_outputs s on s.owner_id=t.owner_id and s.version_id=t.version_id
+ left join si6_private.weekly_policies wp on wp.owner_id=t.owner_id and wp.version_id=t.version_id
+ cross join lateral (select case when t.target_key='overall' then coalesce(s.summary,'')||case when wp.policy is null then '' else E'\n'||wp.policy::text end else coalesce(t.label,'')||': '||coalesce(t.detail,'')||case when wp.policy is null then '' else E'\n'||wp.policy::text end end as text) ctx;
  if missing_context then raise exception 'weekly context missing'; end if;
  pending:=si6_private.pending_weekly_proposal(r.effective_week);
  -- Unresolved verification tasks are conservatively carried, not marked done.
