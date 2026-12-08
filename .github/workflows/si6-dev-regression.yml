@@ -58,4 +58,4 @@ jobs:
           sql -f supabase/tests/007_sunday_review.sql
           echo DEV021D_POSTGRES_HISTORICAL_PASS
           sql -f supabase/tests/007_sunday_review_timely.sql
-          echo DEV021D_CONTROLLED_CLOCK_TEST_COMPLETE
+          echo DEV021D_CONTROLLED_CLOCK_PASS
