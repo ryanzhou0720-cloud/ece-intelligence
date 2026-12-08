@@ -1,6 +1,7 @@
 // DEV-020A: deterministic weekly input and constrained editorial preferences.
 // No network, credentials, database writes, model calls or scheduling.
 import {validDate,validId,scoreFields,cleanAssessment} from '../assets/annotation-core.mjs';
+import {weeklyReviewWindow} from './weekly-review.mjs';
 const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const assert=(v,m)=>{if(!v)throw Error(m);};
 const dateAt=(d,n)=>{assert(validDate(d),'date');const t=new Date(d+'T00:00:00Z');t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10);};
@@ -9,12 +10,8 @@ const instant=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.
 const bounded=(x,n)=>typeof x==='string'&&[...x].length<=n;
 export function weeklyWindow(effectiveWeek){
   assert(monday(effectiveWeek),'effective week must be Monday');
-  // Convert the fixed 09:00 Toronto wall time without assuming a constant UTC offset.
-  const fmt=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
-  const guess=Date.parse(effectiveWeek+'T09:00:00Z');
-  const p=Object.fromEntries(fmt.formatToParts(new Date(guess)).map(x=>[x.type,x.value]));
-  const local=Date.parse(p.year+'-'+p.month+'-'+p.day+'T'+p.hour+':'+p.minute+':'+p.second+'Z');
-  return {week_start:dateAt(effectiveWeek,-7),week_end:dateAt(effectiveWeek,-1),effective_week:effectiveWeek,cutoff:new Date(guess+(guess-local)).toISOString()};
+  const {cutoff}=weeklyReviewWindow(effectiveWeek);
+  return {week_start:dateAt(effectiveWeek,-7),week_end:dateAt(effectiveWeek,-1),effective_week:effectiveWeek,cutoff};
 }
 export const topics=Object.freeze(['digital_design','computer_architecture','memory','interconnect','eda','physical_design','process','packaging','ai_hardware','hardware_security','industry']);
 const levels=Object.freeze(['standard','more']);
