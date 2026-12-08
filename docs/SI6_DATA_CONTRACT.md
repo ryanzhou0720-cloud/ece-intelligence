@@ -64,3 +64,7 @@ Development branch si6-dev; main and existing scheduled delivery remain untouche
 ## 7. Annotation and feedback extension (DEV-017)
 
 See [SI6_UPDATE_POLICY.md](SI6_UPDATE_POLICY.md) for the V4.0 implementation contract for optional issue-level assessments, existing article-level ratings and bookmarks, explicit private quality feedback, target validation, six-department cadence and private-to-public review boundaries. This is an additive design; migration 001 and existing data constraints remain unchanged. HTML-only issues support issue-level assessment without invented article IDs. New tables and real persistence require implementation and acceptance; no private integration or production scheduling is authorized by this document.
+
+## 8. Relationship explorer presentation and planned extension (DEV-017 addendum)
+
+See [SI6_GRAPH_DESIGN.md](SI6_GRAPH_DESIGN.md) for the approved dual-network presentation: Technology Graph and Industry Graph, searchable term index and synchronized highlight, local graph, explicit multi-role company connections and cross-view links. Both views use one canonical evidence graph. The industrial_role/has_role and additional relationship/topic semantics are planned versioned extensions, not currently accepted by public schema 1.0.0. Do not emit them into v1 bundles. Existing public evidence, ID, provenance and private-data rules remain unchanged.
