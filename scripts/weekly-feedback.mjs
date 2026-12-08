@@ -71,13 +71,13 @@ export function buildWeeklyInput({daily,changes,previousStrategy=baseline(),outs
   const cutoff=Date.parse(aggregated.window.cutoff);
   assert(Array.isArray(changes)&&changes.length<=200,'change limit');
   assert(Array.isArray(outstanding)&&outstanding.length<=30&&outstanding.every(x=>bounded(x,2000)&&x.trim()),'outstanding checks');
-  const seen=new Set(),eligible=[];
+  const seen=new Set(),sequences=new Set(),eligible=[];
   for(const c of changes){
-    assert(object(c)&&bounded(c.revision_id,128)&&c.revision_id.trim()&&!seen.has(c.revision_id)&&instant(c.occurred_at)&&['issue','article','analysis','strategy'].includes(c.kind)&&bounded(c.target_id,200)&&c.target_id.trim()&&['upsert','delete'].includes(c.operation),'change');
-    seen.add(c.revision_id);
+    assert(object(c)&&bounded(c.revision_id,128)&&c.revision_id.trim()&&!seen.has(c.revision_id)&&Number.isSafeInteger(c.sequence)&&c.sequence>0&&!sequences.has(c.sequence)&&instant(c.occurred_at)&&['issue','article','analysis','strategy'].includes(c.kind)&&bounded(c.target_id,200)&&c.target_id.trim()&&['upsert','delete'].includes(c.operation),'change');
+    seen.add(c.revision_id);sequences.add(c.sequence);
     if(Date.parse(c.occurred_at)>cutoff)continue;
     const weekly=['analysis','strategy'].includes(c.kind);
-    const o={revision_id:c.revision_id,occurred_at:c.occurred_at,kind:c.kind,target_id:c.target_id,operation:c.operation};
+    const o={revision_id:c.revision_id,sequence:c.sequence,occurred_at:c.occurred_at,kind:c.kind,target_id:c.target_id,operation:c.operation};
     if(c.operation==='upsert'){
       assert(object(c.feedback),'change feedback');
       if(weekly){
@@ -94,9 +94,13 @@ export function buildWeeklyInput({daily,changes,previousStrategy=baseline(),outs
     }
     eligible.push(o);
   }
-  eligible.sort((a,b)=>Date.parse(a.occurred_at)-Date.parse(b.occurred_at)||a.revision_id.localeCompare(b.revision_id));
+  eligible.sort((a,b)=>a.sequence-b.sequence);
+  const latest=new Map();
+  for(const c of eligible)latest.set(c.kind+'/'+c.target_id,c);
+  // A deleted or superseded comment must not be passed to the model as fresh content.
+  const effectiveChanges=[...latest.values()].sort((a,b)=>a.sequence-b.sequence);
   const previous=validateStrategy(previousStrategy);
-  const payload={...aggregated,changes:eligible,previous_strategy:previous,outstanding_checks:[...outstanding]};
+  const payload={...aggregated,changes:effectiveChanges,previous_strategy:previous,outstanding_checks:[...outstanding]};
   assert(JSON.stringify(payload).length<=500000,'weekly context too large; do not silently truncate');
   return {needs_analysis:eligible.length>0||outstanding.length>0,consume_revision_ids:eligible.map(c=>c.revision_id),payload};
 }
@@ -108,7 +112,7 @@ export function validateModelResult(result){
   assert(Array.isArray(result.adjustments)&&result.adjustments.length<=10,'adjustments');
   const seen=new Set();
   const adjustments=result.adjustments.map(a=>{
-    assert(object(a)&&Object.keys(a).length===3&&/^adj-[a-z0-9-]{1,80}$/.test(a.key)&&!seen.has(a.key)&&bounded(a.label,200)&&a.label.trim()&&bounded(a.detail,4000)&&a.detail.trim(),'adjustment');
+    assert(object(a)&&Object.keys(a).length===3&&typeof a.key==='string'&&/^adj-[a-z0-9-]{1,80}$/.test(a.key)&&!seen.has(a.key)&&bounded(a.label,200)&&a.label.trim()&&bounded(a.detail,4000)&&a.detail.trim(),'adjustment');
     seen.add(a.key);return {key:a.key,label:a.label,detail:a.detail};
   });
   assert(Array.isArray(result.verification_tasks)&&result.verification_tasks.length<=30&&result.verification_tasks.every(x=>bounded(x,2000)&&x.trim()),'verification tasks');
