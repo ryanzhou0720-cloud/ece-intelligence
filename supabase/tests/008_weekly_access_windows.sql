@@ -164,5 +164,29 @@ do $$ declare w date:=current_setting('si6.test_week')::date+7; begin
  if public.si6_machine_daily_policy(w)->>'technical_detail'<>'standard' then raise exception 'daily read not available at 10'; end if;
 end $$;
 reset role;
+-- Simulate an interrupted analysis and a failed publish, then retry and roll forward.
+set local role authenticated;
+do $$ declare w date:=current_setting('si6.test_week')::date+14; r jsonb; again jsonb; rid uuid; ids uuid[]; begin
+ perform set_config('request.jwt.claim.sub',current_setting('si6.test_weekly'),true);
+ perform set_config('si6.test_now',(((w-1)+time '21:10') at time zone 'America/Toronto')::text,true);
+ r:=public.si6_machine_weekly_begin(w); rid:=(r->>'run_id')::uuid;
+ if r->>'status'<>'open' or jsonb_array_length(r->'revision_ids')<>1 then raise exception 'late feedback not preserved'; end if;
+ select array_agg(value::uuid) into ids from jsonb_array_elements_text(r->'revision_ids');
+ begin perform public.si6_machine_weekly_publish(rid,'{}'::jsonb,ids); raise exception 'invalid output accepted' using errcode='P0002'; exception when raise_exception then if sqlerrm<>'invalid weekly result' then raise; end if; end;
+ again:=public.si6_machine_weekly_begin(w);
+ if again->>'run_id'<>rid::text or again->'revision_ids'<>r->'revision_ids' or again->>'status'<>'open' then raise exception 'interrupted run retry mismatch'; end if;
+ perform set_config('si6.test_interrupted_run',rid::text,true);
+ perform set_config('si6.test_interrupted_revisions',(r->'revision_ids')::text,true);
+ perform set_config('si6.test_now',(((w+6)+time '21:10') at time zone 'America/Toronto')::text,true);
+ again:=public.si6_machine_weekly_begin(w+7);
+ if again->>'run_id'=rid::text or again->'revision_ids'<>r->'revision_ids' or again->>'status'<>'open' then raise exception 'rollforward lost unconsumed feedback'; end if;
+ begin perform public.si6_machine_weekly_input(rid,'{}'::date[],'{}'::text[]); raise exception 'old run input accepted' using errcode='P0002'; exception when insufficient_privilege then if sqlerrm<>'weekly access window closed' then raise; end if; end;
+end $$;
+reset role;
+do $$ begin
+ if not exists(select 1 from si6_private.weekly_runs where run_id=current_setting('si6.test_interrupted_run')::uuid and status='abandoned') then raise exception 'old run not abandoned'; end if;
+ if (select count(*) from si6_private.weekly_consumed)<>3 or (select count(*) from si6_private.weekly_policies)<>3 then raise exception 'failed execution consumed or published data'; end if;
+end $$;
+select 'DEV021J_INTERRUPTION_RETRY_ROLLFORWARD_PASS';
 select 'DEV021H_WINDOW_SCOPE_AND_FINALIZATION_PASS';
 rollback;
