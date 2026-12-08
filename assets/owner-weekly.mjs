@@ -79,7 +79,7 @@ export function mountWeekly(root,api,kind){
   return {dispose(){active=false;epoch++;clear();rows=[];current=null;root.replaceChildren();},canLeave};
 }
 export function mountWeeklyTabs(root,api,mountDaily){
-  const nav=el('nav',null,'weekly-tabs'),daily=el('div'),weekly=el('div');
+  const nav=el('nav',null,'weekly-tabs'),daily=el('div'),weekly=el('div',null,'annotation');
   let selected='daily',mounted=null;
   const tabs=[['daily','每日反馈'],['analysis','每周分析'],['strategy','调整策略']];
   const buttons=tabs.map(([k,t])=>btn(t,()=>switchTo(k)));
