@@ -1,0 +1,88 @@
+// DEV-020D: trusted public archive -> bounded weekly model input.
+// Caller must pin all public files to one verified publication revision.
+import {validateManifest,validatedArticles,validId} from '../assets/annotation-core.mjs';
+import {weeklyWindow,topics,baseline,validateStrategy,buildWeeklyInput,validateModelResult,discoveryAndPresentationHints} from './weekly-feedback.mjs';
+const require=(v,m)=>{if(!v)throw Error(m);};
+const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+const uuid=x=>typeof x==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(x);
+const bounded=(x,n)=>typeof x==='string'&&[...x].length<=n;
+const key=r=>r.kind+'/'+r.target_id;
+const within=(d,w)=>d>=w.week_start&&d<=w.week_end;
+// Exact canonical IDs only. No guessing from title, company or owner comments.
+// Unmapped technology IDs contribute no topic score until taxonomy mapping is reviewed.
+const canonicalTopics=new Map(topics.map(t=>['tech-'+t.replaceAll('_','-'),t]));
+export async function loadArchive({manifest,schema,readBundle,effectiveWeek}){
+  const w=weeklyWindow(effectiveWeek),issues=validateManifest(manifest),issueMap=new Map(),articleMap=new Map();
+  const raw=new Map(manifest.map(x=>[x.date,x]));
+  require(typeof readBundle==='function','bundle loader');
+  for(const issue of issues){
+    const m=raw.get(issue.date);
+    require(bounded(issue.title,2000),'issue title bound');
+    const info={date:issue.date,title:issue.title,summary:bounded(m.summary,4000)?m.summary:null};
+    issueMap.set(issue.date,info);
+    const bundle=await readBundle(issue.date);
+    if(bundle===null)continue; // only confirmed 404 / absent file, not transport failures
+    const formal=validatedArticles(bundle,issue,schema);
+    const ids=new Set(formal.map(x=>x.id));
+    for(const a of bundle.articles.filter(x=>ids.has(x.id))){
+      require(!articleMap.has(a.id),'duplicate archive article ID');
+      require(bounded(a.title,2000)&&bounded(a.facts,12000)&&bounded(a.analysis,12000)&&bounded(a.conclusion,6000),'article context bound');
+      articleMap.set(a.id,{id:a.id,report_date:issue.date,title:a.title,topics:[...new Set(a.technology_ids.filter(x=>canonicalTopics.has(x)).map(x=>canonicalTopics.get(x)))],facts:a.facts,analysis:a.analysis,conclusion:a.conclusion});
+    }
+  }
+  const dates=issues.filter(x=>within(x.date,w)).map(x=>x.date);
+  const articles=[...articleMap.values()].filter(a=>within(a.report_date,w)).map(({id,report_date,topics})=>({id,report_date,topics}));
+  return {window:w,issueMap,articleMap,dates,articles};
+}
+export function prepareWeekly({archive,manifest,snapshot,changes,previousStrategy,pendingProposal=null,outstanding=[]}){
+  const w=archive.window;
+  require(obj(manifest)&&uuid(manifest.run_id)&&manifest.effective_week===w.effective_week&&Date.parse(manifest.cutoff)===Date.parse(w.cutoff)&&Array.isArray(manifest.revision_ids)&&manifest.revision_ids.length<=200&&manifest.revision_ids.every(uuid)&&new Set(manifest.revision_ids).size===manifest.revision_ids.length,'run manifest');
+  require(Array.isArray(snapshot)&&snapshot.length<=77&&Array.isArray(changes)&&changes.length<=200,'input bounds');
+  const ack=new Set(manifest.revision_ids),seen=new Set(),context=new Map();
+  function target(r){
+    require(obj(r)&&['issue','article'].includes(r.kind),'daily target type');
+    const t=r.kind==='issue'?archive.issueMap.get(r.target_id):archive.articleMap.get(r.target_id);
+    require(t,'unknown archive target; leave run unconsumed');
+    return t;
+  }
+  function addContext(r,t){
+    const k=key(r);if(context.has(k))return;
+    if(r.kind==='issue')context.set(k,{kind:'issue',id:r.target_id,title:t.title,summary:t.summary});
+    else context.set(k,{kind:'article',id:r.target_id,report_date:t.report_date,title:t.title,topics:t.topics,facts:t.facts,analysis:t.analysis,conclusion:t.conclusion});
+  }
+  const rows=snapshot.map(r=>{
+    const t=target(r),d=r.kind==='issue'?t.date:t.report_date;
+    require(within(d,w)&&obj(r.feedback)&&uuid(r.revision_id)&&Date.parse(r.occurred_at)<=Date.parse(w.cutoff),'snapshot scope');
+    addContext(r,t);
+    return {kind:r.kind,target_id:r.target_id,report_date:d,value_score:r.feedback.value_score,technical_depth_score:r.feedback.technical_depth_score,comprehension_score:r.feedback.comprehension_score,evaluation:r.feedback.evaluation};
+  });
+  const enriched=changes.map(r=>{
+    require(obj(r)&&ack.has(r.revision_id)&&!seen.has(key(r))&&Date.parse(r.occurred_at)<=Date.parse(w.cutoff),'unpinned or duplicate change');seen.add(key(r));
+    if(['issue','article'].includes(r.kind)){const t=target(r);addContext(r,t);}
+    else {
+      require(['analysis','strategy'].includes(r.kind)&&typeof r.target_id==='string'&&uuid(r.target_id.split('/')[0])&&/^(overall|adj-[a-z0-9-]{1,80})$/.test(r.target_id.split('/')[1]||'')&&r.target_id.split('/').length===2,'weekly target identity');
+      require(bounded(r.context,6000)&&r.context.trim(),'missing trusted weekly version context');
+    }
+    const out={revision_id:r.revision_id,sequence:Number(r.sequence),occurred_at:new Date(r.occurred_at).toISOString(),kind:r.kind,target_id:r.target_id,operation:r.operation};
+    if(r.operation==='upsert'){require(obj(r.feedback),'missing feedback');out.feedback={...r.feedback};if(['analysis','strategy'].includes(r.kind))out.feedback.context=r.context;}
+    return out;
+  });
+  require((ack.size===0)===(enriched.length===0),'inconsistent pinned changes');
+  const pending=pendingProposal===null?null:validateStrategy(pendingProposal.policy);
+  const built=buildWeeklyInput({daily:{effectiveWeek:w.effective_week,issues:archive.dates,articles:archive.articles,rows},changes:enriched,previousStrategy:validateStrategy(previousStrategy??baseline()),outstanding});
+  const payload={...built.payload,public_context:[...context.values()],pending_proposal:pending};
+  // Hard fail instead of truncating or silently acknowledging unseen input.
+  require(JSON.stringify(payload).length<=180000,'model context overflow; preserve all revisions');
+  return {run_id:manifest.run_id,needs_analysis:built.needs_analysis||pending!==null,ack_revision_ids:[...manifest.revision_ids],payload};
+}
+// Call the model exactly once for a prepared run. Transport is explicit/injected.
+// A real provider, scheduling, and authenticated RPC transport must pass separate acceptance.
+export async function executePreparedRun(prepared,{analyze,publish,skip}){
+  require(obj(prepared)&&uuid(prepared.run_id)&&Array.isArray(prepared.ack_revision_ids),'prepared run');
+  if(!prepared.needs_analysis){await skip(prepared.run_id);return {status:'skipped'};}
+  const result=validateModelResult(await analyze(prepared.payload));
+  const version=await publish(prepared.run_id,result,prepared.ack_revision_ids);
+  require(uuid(version),'publication acknowledgement');
+  return {status:'published',version_id:version};
+}
+export const dailyHints=policy=>discoveryAndPresentationHints(validateStrategy(policy));
