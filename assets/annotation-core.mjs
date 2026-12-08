@@ -18,6 +18,18 @@ export function validateManifest(x) {
 }
 // Implements only the keywords used by the repository's pinned v1 JSON Schema.
 // Unknown schema keywords fail closed, not silently ignored. Not a general JSON Schema library.
+// Public evidence URLs are HTTP(S) only. Use a deliberately conservative,
+// portable hostname subset in both native and hosted code-execution runtimes.
+// This checks syntax, not actual source reachability or evidence authenticity.
+export function publicEvidenceUrl(v) {
+  if(typeof v!=='string'||/[\s\\\u0000-\u001f\u007f]/u.test(v)||/%(?![0-9a-f]{2})/i.test(v))return false;
+  const m=/^https?:\/\/([^/?#:]+)(?::([0-9]{1,5}))?(?:[/?#].*)?$/i.exec(v);
+  if(!m||m[1].length>253||m[2]!==undefined&&(+m[2]<1||+m[2]>65535))return false;
+  const labels=m[1].split('.');
+  if(labels.length<2||labels.some(x=>!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(x)))return false;
+  // Evidence is expected from named public domains, not ambiguous numeric hosts.
+  return /[a-z]/i.test(labels.at(-1));
+}
 export function schemaValid(value,schema) {
   const known=new Set(['$schema','$defs','title','$ref','type','properties','required','additionalProperties','const','enum','format','minLength','pattern','minimum','maximum','minItems','uniqueItems','items','anyOf','allOf','if','then','else','multipleOf']);
   const inspect=s=>{
@@ -53,7 +65,7 @@ export function schemaValid(value,schema) {
       if(s.pattern&&!new RegExp(s.pattern,'u').test(v))return false;
       if(s.format==='date'&&!validDate(v))return false;
       if(s.format==='date-time'&&(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/i.test(v)||!validDate(v.slice(0,10))||!Number.isFinite(Date.parse(v))))return false;
-      if(s.format==='uri'){try{new URL(v)}catch{return false;}}
+      if(s.format==='uri'&&!publicEvidenceUrl(v))return false;
       if(s.format&&!['date','date-time','uri'].includes(s.format))return false;
     }
     if(typeof v==='number'){
