@@ -113,4 +113,12 @@ end $$;
 revoke all on function si6_private.require_machine(text) from public,anon,authenticated;
 revoke all on function public.si6_adaptation_status(),public.si6_set_adaptation_paused(boolean),public.si6_machine_weekly_begin(date),public.si6_machine_weekly_input(uuid,date[],text[]),public.si6_machine_weekly_publish(uuid,jsonb,uuid[]),public.si6_machine_weekly_skip(uuid),public.si6_machine_weekly_abandon(uuid),public.si6_machine_daily_policy(date) from public,anon,authenticated;
 grant execute on function public.si6_adaptation_status(),public.si6_set_adaptation_paused(boolean),public.si6_machine_weekly_begin(date),public.si6_machine_weekly_input(uuid,date[],text[]),public.si6_machine_weekly_publish(uuid,jsonb,uuid[]),public.si6_machine_weekly_skip(uuid),public.si6_machine_weekly_abandon(uuid),public.si6_machine_daily_policy(date) to authenticated;
+create function public.si6_owner_strategy_policy(p_version uuid) returns jsonb
+language plpgsql stable security definer set search_path='' as $$
+begin
+ if not si6_private.is_owner() then raise exception 'owner required' using errcode='42501'; end if;
+ return (select policy from si6_private.weekly_policies where owner_id=auth.uid() and version_id=p_version);
+end $$;
+revoke all on function public.si6_owner_strategy_policy(uuid) from public,anon,authenticated;
+grant execute on function public.si6_owner_strategy_policy(uuid) to authenticated;
 commit;
