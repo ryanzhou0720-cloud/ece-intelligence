@@ -1,3 +1,4 @@
+import {mountAnnotation} from './owner-annotation.mjs';
 'use strict';
 // Initial single-page auth: no persistent tokens, no third-party script, no signup.
 // All server data requests must use authenticated access token and RLS, never UI visibility.
@@ -14,25 +15,44 @@
     $('workspace-description').textContent = descriptions[selected] + '。';
   }
   let config = null, accessToken = null, expiresAt = 0, timer = null, busy = false;
+  let sessionEpoch = 0, sessionAbort = null, cleanupAnnotation = null;
   const setStatus = text => { status.textContent = text; };
   function lock(message) {
+    sessionEpoch++; sessionAbort?.abort(); sessionAbort = null;
+    cleanupAnnotation?.(); cleanupAnnotation = null;
     accessToken = null; expiresAt = 0; clearTimeout(timer); timer = null;
     workspace.hidden = true; $('restriction').hidden = false; password.value = ''; form.hidden = !config;
     password.disabled = submit.disabled = !config || busy;
     setStatus(message);
   }
-  async function request(path, {token = null, body = {}, method = 'POST'} = {}) {
+  async function request(path, {token = null, body = {}, method = 'POST', prefer = null, signal = null} = {}) {
     if (!config) throw Error('not configured');
     const headers = {'apikey': config.publishableKey, 'Content-Type': 'application/json'};
     if (token) headers.Authorization = 'Bearer ' + token;
+    if (prefer) headers.Prefer = prefer;
     const response = await fetch(config.supabaseUrl + path, {
-      method, headers, body: method === 'GET' ? undefined : JSON.stringify(body),
+      method, headers, body: method === 'GET' || method === 'DELETE' ? undefined : JSON.stringify(body),
       credentials: 'omit', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer',
-      signal: AbortSignal.timeout(25000)
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(25000)]) : AbortSignal.timeout(25000)
     });
-    if (!response.ok) throw Error('request rejected');
+    if (!response.ok) { const e = Error('request rejected'); e.status = response.status; throw e; }
     if (response.status === 204 || response.headers.get('content-length') === '0') return null;
     const text = await response.text(); return text ? JSON.parse(text) : null;
+  }
+  async function annotationRequest(options) {
+    expireIfNeeded();
+    if (!accessToken || !sessionAbort || selected !== 'annotation') throw Error('locked');
+    const epoch = sessionEpoch, token = accessToken;
+    if (!/^\/rest\/v1\/si6_(issue_assessments|annotations|bookmarks)\?/.test(options.path) || !['GET','POST','DELETE'].includes(options.method)) throw Error('scope');
+    try {
+      const value = await request(options.path, {...options,token,signal:sessionAbort.signal});
+      expireIfNeeded();
+      if (!accessToken || epoch !== sessionEpoch) throw Error('stale');
+      return value;
+    } catch (e) {
+      if (epoch === sessionEpoch && (e.status === 401 || e.status === 403)) lock('私人数据访问授权已失效，请重新登录。');
+      throw Error('private request failed');
+    }
   }
   async function revoke(token) {
     if (token) await request('/auth/v1/logout?scope=local', {token});
@@ -51,6 +71,7 @@
     password.value = '';
     setStatus('正在验证身份。');
     let issued = null;
+    const attempt = sessionEpoch;
     try {
       const session = await request('/functions/v1/si6-login', {body: credentials});
       credentials.password = '';
@@ -59,11 +80,17 @@
       if (!issued || !Number.isFinite(expiry) || expiry <= Date.now() || !(await verifyOwner(issued))) {
         throw Error('not authorized');
       }
+      if (attempt !== sessionEpoch) throw Error('stale login');
       // Limit the local session to one hour even if a server grants a longer lifetime.
       accessToken = issued; expiresAt = Math.min(expiry, Date.now() + 3600000);
+      sessionAbort = new AbortController();
       timer = setTimeout(expireIfNeeded, Math.max(0, expiresAt - Date.now()));
       form.hidden = true; workspace.hidden = false; $('restriction').hidden = true;
       setStatus('已通过所有者身份及数据库授权检查。');
+      if (selected === 'annotation') {
+        $('workspace-placeholder').hidden = true;
+        cleanupAnnotation = mountAnnotation($('annotation-root'), annotationRequest);
+      }
     } catch {
       if (issued) { try { await revoke(issued); } catch {} }
       lock('无法验证访问密码，请重试或检查认证服务。');
@@ -87,6 +114,7 @@
   // The browser never treats a stored token or an email match as owner authorization.
   // Re-check expiry on returning to a throttled/background tab.
   document.addEventListener('visibilitychange', expireIfNeeded);
+  window.addEventListener('pagehide', () => lock('页面已关闭，请重新登录。'));
   window.addEventListener('pageshow', e => { if (e.persisted) lock('页面已恢复，请重新登录。'); });
   (async () => {
     try {
