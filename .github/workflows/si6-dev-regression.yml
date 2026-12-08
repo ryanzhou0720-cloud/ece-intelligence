@@ -23,6 +23,20 @@ jobs:
         run: |
           node --test tests/weekly-feedback.test.mjs tests/weekly-review.test.mjs tests/weekly-runner.test.mjs tests/si6-machine-client.test.mjs tests/weekly-core.test.mjs tests/weekly-runtime.test.mjs
           node tests/select-intelligence.test.mjs
+      - name: Real browser weekly UI synthetic acceptance
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v google-chrome
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/si6-ui-http.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" || true' EXIT
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8765/tests/weekly-ui-browser.html >/dev/null; then break; fi
+            sleep 1
+          done
+          google-chrome --headless --no-sandbox --disable-dev-shm-usage --disable-background-networking --virtual-time-budget=10000 --dump-dom http://127.0.0.1:8765/tests/weekly-ui-browser.html >/tmp/si6-ui-dom.html 2>/tmp/si6-chrome.log
+          grep -F '<pre id="result">SI6_WEEKLY_UI_BROWSER_PASS</pre>' /tmp/si6-ui-dom.html
       - name: Disposable PostgreSQL regression
         shell: bash
         run: |
