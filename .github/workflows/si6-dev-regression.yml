@@ -1,0 +1,59 @@
+name: SI6 development-only regression
+on:
+  push:
+    branches: [si6-dev]
+    paths:
+      - '.github/workflows/si6-dev-regression.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout public development commit without credentials
+        shell: bash
+        run: |
+          git init .
+          git remote add origin https://github.com/ryanzhou0720-cloud/ece-intelligence.git
+          git fetch --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Native JavaScript regression
+        run: |
+          node --test tests/weekly-feedback.test.mjs tests/weekly-review.test.mjs tests/weekly-runner.test.mjs tests/si6-machine-client.test.mjs tests/weekly-core.test.mjs tests/weekly-runtime.test.mjs
+          node tests/select-intelligence.test.mjs
+      - name: Disposable PostgreSQL regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo systemctl start postgresql
+          sudo -u postgres createdb si6_dev018
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d si6_dev018 <<'SQL'
+          create role anon nologin;
+          create role authenticated nologin;
+          create schema auth;
+          create table auth.users(id uuid primary key);
+          create function auth.uid() returns uuid language sql stable as $$
+            select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid
+          $$;
+          grant usage on schema auth to anon, authenticated;
+          grant execute on function auth.uid() to anon, authenticated;
+          insert into auth.users values ('00000000-0000-4000-8000-000000000001');
+          SQL
+          sql() { sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d si6_dev018 "$@"; }
+          sql -f supabase/migrations/001_si6_single_owner.sql
+          sql -c "insert into si6_private.owner_account(singleton,owner_id) values(true,'00000000-0000-4000-8000-000000000001');"
+          sql -f supabase/migrations/002_si6_issue_assessments.sql
+          sql -f supabase/tests/001_owner_access.sql
+          sql -f supabase/tests/002_issue_assessment_access.sql
+          sql -f supabase/migrations/003_si6_weekly_feedback.sql
+          sql -f supabase/tests/003_weekly_feedback_access.sql
+          sql -f supabase/setup/upgrade_003_to_006.sql
+          sql -f supabase/tests/004_feedback_journal.sql
+          sql -f supabase/tests/005_weekly_lifecycle.sql
+          sql -f supabase/tests/006_machine_scopes.sql
+          sql -f supabase/tests/006_hosted_preflight.sql
+          sql -f supabase/migrations/007_si6_sunday_review.sql
+          sql -f supabase/tests/007_sunday_review.sql
+          echo DEV021D_POSTGRES_HISTORICAL_PASS
