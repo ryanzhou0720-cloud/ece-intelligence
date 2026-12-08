@@ -26,23 +26,22 @@ export function mountAnnotation(root,api) {
     field.append(select);return {field,select};
   });
   const makeArea=(label,placeholder)=>{const field=text('label',label),area=text('textarea');area.rows=3;area.maxLength=20000;area.placeholder=placeholder;field.append(area);return {field,area};};
-  const personal=makeArea('私人批注（可选，不进入每周分析）','仅供自己阅读的笔记');
-  const evaluation=makeArea('每日评价（可选，供每周自动分析）','例如希望补充具体的设计机制');
-  const notice=text('p','评分与评价均可留空。每周自动分析尚未接通；此处仅收集记录。','muted');
-  const save=button('保存评价',()=>void persist(false));
-  const clear=button('删除本条评价',()=>{if(confirm('删除此评价及其批注？收藏不受影响。'))void persist(true);});
+  const evaluation=makeArea('每日反馈（可选）','例如希望补充具体的设计机制');
+  const notice=text('p','所有评分和文字反馈均用于每周分析，可全部留空。目前自动分析尚未接通。','muted');
+  const save=button('保存反馈',()=>void persist(false));
+  const clear=button('删除本条反馈',()=>{if(confirm('删除此评价？收藏不受影响。'))void persist(true);});
   const mark=button('收藏文章',()=>void toggleBookmark());
   const exportBtn=button('导出当前评价（私人文件）',()=>exportCurrent());
   const actions=text('div',null,'annotation-actions');actions.append(save,clear,mark,exportBtn);
-  editor.append(summary,...controls.map(c=>c.field),personal.field,evaluation.field,notice,actions);
+  editor.append(summary,...controls.map(c=>c.field),evaluation.field,notice,actions);
   main.append(title,date,link,status,bundleStatus,targets,editor);root.replaceChildren(main);
-  const allInputs=[...controls.map(c=>c.select),personal.area,evaluation.area];
+  const allInputs=[...controls.map(c=>c.select),evaluation.area];
   function refreshButtons(){
     date.disabled=loading||!issues.length;
     targets.disabled=loading||!issue;
     allInputs.forEach(x=>x.disabled=loading||!target);
     save.disabled=loading||!target;
-    clear.disabled=loading||!target||!record;
+    clear.disabled=loading||!target||!record||emptyAssessment({...record,note:null});
     mark.hidden=target?.type!=='article';
     mark.disabled=loading||target?.type!=='article';
     mark.textContent=bookmarked?'取消收藏':'收藏文章';
@@ -52,9 +51,9 @@ export function mountAnnotation(root,api) {
   function showRecord(row){
     record=row;const v=cleanAssessment(row||{});
     controls.forEach((c,i)=>c.select.value=v[scoreFields[i]]===null?'':String(v[scoreFields[i]]));
-    personal.area.value=v.note||'';evaluation.area.value=v.evaluation||'';dirty=false;refreshButtons();
+    evaluation.area.value=v.evaluation||'';dirty=false;refreshButtons();
   }
-  function values(){return cleanAssessment({...Object.fromEntries(controls.map((c,i)=>[scoreFields[i],c.select.value===''?null:Number(c.select.value)])),note:personal.area.value,evaluation:evaluation.area.value});}
+  function values(){return cleanAssessment({...Object.fromEntries(controls.map((c,i)=>[scoreFields[i],c.select.value===''?null:Number(c.select.value)])),note:record?.note??null,evaluation:evaluation.area.value});}
   function mayLeave(){return !dirty||confirm('当前有未保存的评价，是否放弃修改？');}
   allInputs.forEach(e=>e.addEventListener('input',()=>{dirty=true;status.textContent='有未保存的修改。';refreshButtons();}));
   async function json(path){
@@ -101,14 +100,14 @@ export function mountAnnotation(root,api) {
   async function persist(remove){
     if(loading||!target||!active||editor.hidden)return;
     const g=generation,t=target;
-    let v;try{v=remove?null:values();if(!remove&&emptyAssessment(v)){status.textContent='评价为空；如需删除现有记录，请使用删除按钮。';return;}}catch{status.textContent='评分或文字长度不符合要求。';return;}
+    let v;try{v=remove?(record?.note?cleanAssessment({note:record.note}):null):values();if(!remove&&emptyAssessment({...v,note:null})){status.textContent='评价为空；如需删除现有记录，请使用删除按钮。';return;}}catch{status.textContent='评分或文字长度不符合要求。';return;}
     busy(true);status.textContent='正在写入并核对记录。';
     try{
-      await api(remove?deleteRecord(t.type,t.id):saveRecord(t.type,t.id,v));
+      await api(v===null?deleteRecord(t.type,t.id):saveRecord(t.type,t.id,v));
       if(!alive(g))return;
       const row=singleRecord(await api(readRecord(t.type,t.id)),t.type);
       if(!alive(g))return;
-      if(remove?row!==null:JSON.stringify(row)!==JSON.stringify(v))throw Error('readback');
+      if(v===null?row!==null:JSON.stringify(row)!==JSON.stringify(v))throw Error('readback');
       showRecord(row);status.textContent=remove?'已删除评价。':'已保存并核对评价。';
     }catch{if(alive(g))status.textContent='写入结果未确认，保留当前输入；重新读取可核实服务器状态。';}
     finally{if(alive(g))busy(false);}
@@ -129,7 +128,8 @@ export function mountAnnotation(root,api) {
   function exportCurrent(){
     if(!active||!record||dirty||!target)return;
     if(!confirm('导出含私人评价的本地文件？请勿上传公开仓库。'))return;
-    const payload={report_date:issue.date,target_type:target.type,target_id:target.id,...record};
+    const {note:legacyNote,...feedback}=record;
+    const payload={report_date:issue.date,target_type:target.type,target_id:target.id,...feedback};
     const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));
     const a=text('a');a.href=url;a.download='si6-private-assessment.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
