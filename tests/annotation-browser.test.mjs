@@ -7,7 +7,7 @@ const page=await context.newPage();
 const root='http://127.0.0.1:8000';
 const records=new Map(), bookmarks=new Set();
 const versions=['00000000-0000-4000-8000-000000000011','00000000-0000-4000-8000-000000000012','00000000-0000-4000-8000-000000000013'];
-const weeklyRows=new Map();let weeklyReady=false;
+const weeklyRows=new Map();let weeklyReady=false,paused=true;
 let privateCalls=0, deny=false, structured=false, blockRead=false, releaseRead=null, heldRead=false;
 const article={id:'a-browser-test',event_id:'event-browser-test',category:'frontier',title:'Synthetic browser article',event_date:null,event_date_note:null,source_ids:['s-browser-test'],qualifying_source_id:'s-browser-test',technology_ids:[],entity_ids:[],metrics:[],facts:'test',analysis:'test',conclusion:'test',confidence:'medium',confidence_reason:'test',connections:[],new_development:null,editorial_score:{policy:'si6-editorial-v1',ratings:{engineering_innovation:8,architecture_impact:8,data_completeness:8},rationale:{engineering_innovation:'test',architecture_impact:'test',data_completeness:'test'},total_tenths:240,rank:1}};
 const fixture={schema_version:'1.0.0',report_date:'2026-12-07',window:{start:'2026-12-06T10:00:00-05:00',end:'2026-12-07T10:00:00-05:00',timezone:'America/Toronto'},report:{title:'Synthetic',summary:'test',watch_indicators:[],report_path:'reports/2026-12-07.html',count:1,tags:[]},sources:[{id:'s-browser-test',title:'Synthetic',original_title:null,publisher:'test',author:null,url:'https://example.com',published_at:'2026-12-07T08:00:00-05:00',published_date:'2026-12-07',updated_at:null,kind:'primary',window_basis:'first_publication',verification_note:'synthetic'}],articles:[article],graph_delta:{nodes:[],edges:[]},radar_delta:[],synthesis:{themes:[],historical_context:null,public_outlooks:[],research_topics:[]}};
@@ -25,6 +25,9 @@ await page.route('https://synthetic.supabase.co/**',async r=>{
   privateCalls++;
   assert.equal(q.headers().authorization,'Bearer synthetic-token');
   if(deny)return reply(401,{message:'synthetic denial'});
+  if(u.pathname==='/rest/v1/rpc/si6_adaptation_status')return reply(200,paused);
+  if(u.pathname==='/rest/v1/rpc/si6_set_adaptation_paused'){paused=q.postDataJSON().p_paused;return reply(200,paused);}
+  if(u.pathname==='/rest/v1/rpc/si6_owner_strategy_policy')return reply(200,{priority_topics:['eda'],technical_detail:'more',prerequisite_explanations:'standard',engineering_tradeoffs:'standard',quantitative_evidence:'standard',verification_focus:'standard'});
   const table=u.pathname.split('/').pop();
   if(table.startsWith('si6_weekly_')){
     if(table==='si6_weekly_outputs'){
@@ -81,6 +84,9 @@ try{
   await login('annotation');
   await waitText('尚未评价，可选填写。');
   await waitText('历史 HTML 简报：支持整期评价，暂无结构化文章。');
+  await waitText('自动调整已暂停；每日简报使用标准策略。');
+  await page.getByRole('button',{name:'允许自动调整',exact:true}).click();await waitText('自动调整已允许；实际执行取决于已配置的任务。');
+  await page.getByRole('button',{name:'暂停自动调整',exact:true}).click();await waitText('自动调整已暂停；每日简报使用标准策略。');
   await page.getByLabel('情报价值',{exact:true}).selectOption('4');
   await page.getByLabel('每日反馈（可选）').fill('synthetic weekly');
   assert.equal(await page.locator('#annotation-root textarea').count(),1);
@@ -103,7 +109,7 @@ try{
   weeklyReady=true;await page.getByRole('button',{name:'刷新每周结果'}).click();await waitText('Synthetic analysis');
   await page.getByLabel('整体反馈').fill('synthetic correction');
   await page.getByRole('button',{name:'保存可选反馈'}).click();await waitText('已保存反馈。');
-  await page.getByRole('button',{name:'调整策略',exact:true}).click();await waitText('Synthetic strategy');
+  await page.getByRole('button',{name:'调整策略',exact:true}).click();await waitText('Synthetic strategy');await waitText('实际结构化策略');await waitText('技术分析深度：加强');
   await page.getByLabel('Synthetic adjustment · 意见').selectOption('revise');
   const adjustment=page.locator('.weekly-card').filter({hasText:'Synthetic adjustment'});
   await adjustment.getByRole('button',{name:'保存可选反馈'}).click();await adjustment.getByText('已保存反馈。',{exact:true}).waitFor();
