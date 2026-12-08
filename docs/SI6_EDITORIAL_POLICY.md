@@ -33,3 +33,7 @@ For each selected formal article in the public bundle, set editorial_score with 
 
 ## Rollout
 Development only, si6-dev. Existing V3 scheduled test and production main remain unchanged. Integrate execution of this program into the real Work production flow after V3 and SI6 acceptance. Do not claim that the active daily task already enforces this code. Historical reports remain intact.
+
+## Owner feedback boundary (DEV-017)
+
+See [SI6_UPDATE_POLICY.md](SI6_UPDATE_POLICY.md). Optional owner feedback can request review of evidence, coverage or explanation; private ratings and notes are not automatically engine input. Feedback is neither evidence nor an editorial rating and cannot alter the fixed selection gate, weights, ranking or public radar/graph state directly. Public corrections require independently verified public evidence and provenance. Any change of editorial policy requires separate approval and versioning. Private feedback integration is not yet implemented.
