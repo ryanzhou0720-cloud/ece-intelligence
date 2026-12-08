@@ -1,4 +1,4 @@
-import {outputs,targets,feedback,empty,listOutputs,listTargets,readFeedback,writeFeedback,readOne} from './weekly-core.mjs';
+import {outputs,targets,feedback,empty,listOutputs,listTargets,listFeedback,feedbackByTarget,readFeedback,writeFeedback,readOne} from './weekly-core.mjs';
 const el=(tag,t,cls)=>{const e=document.createElement(tag);if(t!=null)e.textContent=t;if(cls)e.className=cls;return e;};
 const btn=(t,fn)=>{const b=el('button',t);b.type='button';b.addEventListener('click',fn);return b;};
 const opt=(t,v)=>{const o=el('option',t);o.value=v;return o;};
@@ -13,14 +13,14 @@ export function mountWeekly(root,api,kind){
   const body=el('section');
   const reload=btn('刷新每周结果',()=>{if(!busy&&canLeave())void load();});
   root.replaceChildren(heading,note,status,select,reload,body);
-  function canLeave(){return !dirty||confirm('放弃未保存的反馈？');}
+  function canLeave(){return !busy&&(!dirty||confirm('放弃未保存的反馈？'));}
   function lock(flag){busy=flag;select.disabled=flag||!rows.length;reload.disabled=flag;editors.forEach(e=>e.controls.forEach(c=>c.disabled=flag||!e.loaded));}
   function clear(){editors.forEach(e=>e.area.value='');editors=[];body.replaceChildren();dirty=false;}
   async function load(){
     const g=++epoch;clear();current=null;rows=[];select.replaceChildren();lock(true);
     status.textContent='正在读取每周结果。';
     try{
-      const all=outputs(await api(listOutputs()));if(!alive(g))return;
+      const all=outputs(await api(listOutputs(kind)));if(!alive(g))return;
       rows=all.filter(x=>x.kind===kind);
       select.replaceChildren(...rows.map((x,i)=>opt(x.week_start+' · '+states[x.status]+' · 版本 '+(x.version_id.slice(0,8)),String(i))));
       if(!rows.length){status.textContent=kind==='analysis'?'暂无每周分析结果。':'暂无调整策略。';lock(false);return;}
@@ -33,9 +33,9 @@ export function mountWeekly(root,api,kind){
     status.textContent='正在读取版本及反馈。';
     try{
       const ts=targets(await api(listTargets(current.version_id)),current);if(!alive(g))return;
-      const stored=await Promise.all(ts.map(t=>api(readFeedback(current.version_id,t.target_key))));
+      const stored=await api(listFeedback(current.version_id));
       if(!alive(g))return;
-      const values=stored.map((r,i)=>readOne(r,ts[i].target_key));
+      const values=feedbackByTarget(stored,ts);
       body.append(el('h4',current.week_start+' · '+states[current.status]),el('p',current.summary,'weekly-text'));
       if(current.coverage_note)body.append(el('p',current.coverage_note,'muted weekly-text'));
       ts.forEach((t,i)=>render(t,values[i],g,current.version_id));
