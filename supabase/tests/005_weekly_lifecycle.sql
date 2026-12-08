@@ -19,7 +19,7 @@ begin
  r:=si6_private.begin_weekly_run(w);
  if r<>si6_private.begin_weekly_run(w) then raise exception 'begin retry'; end if;
  select array_agg(revision_id order by revision_id) into ids from si6_private.weekly_run_inputs where run_id=r;
- if cardinality(ids)<>2 then raise exception 'pinned count'; end if;
+ if cardinality(ids)<>2 or si6_private.weekly_run_manifest(r)->'revision_ids'<>to_jsonb(ids) then raise exception 'pinned count/manifest'; end if;
  if (select count(*) from si6_private.weekly_run_changes(r))<>1 or not exists(select 1 from si6_private.weekly_run_snapshot(r) where feedback->>'value_score'='4') then raise exception 'snapshot collapse'; end if;
  insert into si6_private.feedback_journal(owner_id,kind,target_id,occurred_at,operation,feedback) values(o,'issue',(w-2)::text,((w-1)+time '13:00') at time zone 'America/Toronto','delete',null) returning revision_id into late_id;
  if not exists(select 1 from si6_private.weekly_run_snapshot(r) where feedback->>'value_score'='4') then raise exception 'snapshot changed'; end if;
@@ -43,10 +43,15 @@ begin
  if exists(select 1 from si6_private.weekly_consumed where revision_id=late_id) then raise exception 'abandoned consumed'; end if;
  r2:=si6_private.begin_weekly_run(w+14);
  if not exists(select 1 from si6_private.weekly_run_inputs where run_id=r2 and revision_id=late_id) then raise exception 'abandoned revision lost'; end if;
- perform si6_private.publish_weekly_run(r2,result,array[late_id]);
+ s:=si6_private.publish_weekly_run(r2,result,array[late_id]);
  if si6_private.daily_weekly_policy(w+15)<>result->'strategy' then raise exception 'fallback lost'; end if;
  r2:=si6_private.begin_weekly_run(w+21);
  if exists(select 1 from si6_private.weekly_run_inputs where run_id=r2) then raise exception 'duplicate consumption'; end if;
+ if si6_private.pending_weekly_proposal(w+21)->'policy' is distinct from result->'strategy' then raise exception 'late proposal lost'; end if;
+ begin perform si6_private.skip_weekly_run(r2); raise exception 'unapplied proposal skipped' using errcode='P0002'; exception when raise_exception then null; end;
+ -- Simulate an accepted previous policy to verify that empty weeks can skip.
+ update public.si6_weekly_outputs set status='active' where version_id=s;
+ update si6_private.weekly_policies set activated_at=((w+14+time '09:30') at time zone 'America/Toronto') where version_id=s;
  perform si6_private.skip_weekly_run(r2); perform si6_private.skip_weekly_run(r2);
  if not exists(select 1 from si6_private.weekly_runs where run_id=r2 and status='skipped') then raise exception 'empty run skip'; end if;
  perform set_config('si6.test_run',r::text,true);
