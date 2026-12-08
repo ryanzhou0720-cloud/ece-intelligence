@@ -37,3 +37,7 @@ Development only, si6-dev. Existing V3 scheduled test and production main remain
 ## Owner feedback boundary (DEV-017)
 
 See [SI6_UPDATE_POLICY.md](SI6_UPDATE_POLICY.md). Optional owner feedback can request review of evidence, coverage or explanation; private ratings and notes are not automatically engine input. Feedback is neither evidence nor an editorial rating and cannot alter the fixed selection gate, weights, ranking or public radar/graph state directly. Public corrections require independently verified public evidence and provenance. Any change of editorial policy requires separate approval and versioning. Private feedback integration is not yet implemented.
+
+## Weekly adaptive preferences (DEV-017 addendum)
+
+[SI6_WEEKLY_FEEDBACK.md](SI6_WEEKLY_FEEDBACK.md) defines bounded private weekly preference adjustment for research focus and presentation. It does not authorize changes to source eligibility, 24-hour window, weights, exact 7.5 gate, ranking or deduplication, and does not allow private data in public output. Daily policy consumption and weekly integration require actual scoped-access and scheduled execution acceptance before activation.
