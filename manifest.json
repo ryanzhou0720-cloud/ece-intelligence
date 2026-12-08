@@ -1,5 +1,19 @@
 [
   {
+    "date": "2026-12-07",
+    "title": "先进封装走向逐裸片校正，光互连加速工程验证",
+    "summary": "Nikon × Deca 推进逐裸片封装修正，MetaOptics 披露超透镜设计交付，Palomino 扩大互连研发，美国议员聚焦先进芯片出口监管。",
+    "count": 4,
+    "tags": [
+      "先进封装",
+      "光互连",
+      "EDA",
+      "出口监管"
+    ],
+    "path": "reports/2026-12-07.html",
+    "edition": "V2"
+  },
+  {
     "date": "2026-12-02",
     "title": "分阶段推理、开放机架与高速互连",
     "summary": "AWS Trainium3SR、AMD/HPE、Marvell、设备出口政策、端侧自动驾驶；另附材料与测试技术阅读。",
