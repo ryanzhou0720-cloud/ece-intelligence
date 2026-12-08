@@ -38,7 +38,7 @@ export function prepareWeekly({archive,manifest,snapshot,changes,previousStrateg
   const w=archive.window;
   require(obj(manifest)&&uuid(manifest.run_id)&&manifest.effective_week===w.effective_week&&Date.parse(manifest.cutoff)===Date.parse(w.cutoff)&&Array.isArray(manifest.revision_ids)&&manifest.revision_ids.length<=200&&manifest.revision_ids.every(uuid)&&new Set(manifest.revision_ids).size===manifest.revision_ids.length,'run manifest');
   require(Array.isArray(snapshot)&&snapshot.length<=77&&Array.isArray(changes)&&changes.length<=200,'input bounds');
-  const ack=new Set(manifest.revision_ids),seen=new Set(),context=new Map();
+  const ack=new Set(manifest.revision_ids),seen=new Set(),context=new Map(),weeklyContext=new Map();
   function target(r){
     require(obj(r)&&['issue','article'].includes(r.kind),'daily target type');
     const t=r.kind==='issue'?archive.issueMap.get(r.target_id):archive.articleMap.get(r.target_id);
@@ -61,7 +61,7 @@ export function prepareWeekly({archive,manifest,snapshot,changes,previousStrateg
     if(['issue','article'].includes(r.kind)){const t=target(r);addContext(r,t);}
     else {
       require(['analysis','strategy'].includes(r.kind)&&typeof r.target_id==='string'&&uuid(r.target_id.split('/')[0])&&/^(overall|adj-[a-z0-9-]{1,80})$/.test(r.target_id.split('/')[1]||'')&&r.target_id.split('/').length===2,'weekly target identity');
-      require(bounded(r.context,6000)&&r.context.trim(),'missing trusted weekly version context');
+      require(bounded(r.context,6000)&&r.context.trim(),'missing trusted weekly version context');weeklyContext.set(key(r),{kind:r.kind,target_id:r.target_id,context:r.context});
     }
     const out={revision_id:r.revision_id,sequence:Number(r.sequence),occurred_at:new Date(r.occurred_at).toISOString(),kind:r.kind,target_id:r.target_id,operation:r.operation};
     if(r.operation==='upsert'){require(obj(r.feedback),'missing feedback');out.feedback={...r.feedback};if(['analysis','strategy'].includes(r.kind))out.feedback.context=r.context;}
@@ -70,7 +70,7 @@ export function prepareWeekly({archive,manifest,snapshot,changes,previousStrateg
   require((ack.size===0)===(enriched.length===0),'inconsistent pinned changes');
   const pending=pendingProposal===null?null:validateStrategy(pendingProposal.policy);
   const built=buildWeeklyInput({daily:{effectiveWeek:w.effective_week,issues:archive.dates,articles:archive.articles,rows},changes:enriched,previousStrategy:validateStrategy(previousStrategy??baseline()),outstanding});
-  const payload={...built.payload,public_context:[...context.values()],pending_proposal:pending};
+  const payload={...built.payload,public_context:[...context.values()],weekly_context:[...weeklyContext.values()],pending_proposal:pending};
   // Hard fail instead of truncating or silently acknowledging unseen input.
   require(JSON.stringify(payload).length<=180000,'model context overflow; preserve all revisions');
   return {run_id:manifest.run_id,needs_analysis:built.needs_analysis||pending!==null,ack_revision_ids:[...manifest.revision_ids],payload};
@@ -86,3 +86,23 @@ export async function executePreparedRun(prepared,{analyze,publish,skip}){
   return {status:'published',version_id:version};
 }
 export const dailyHints=policy=>discoveryAndPresentationHints(validateStrategy(policy));
+
+// Scoped RPC orchestration. No secret handling, provider or scheduler is implied.
+// rpc(name, args) must be authenticated as the weekly machine identity.
+export async function runWeeklyWithRpc({rpc,archive,analyze}){
+  require(typeof rpc==='function'&&typeof analyze==='function','runtime adapter');
+  const first=await rpc('si6_machine_weekly_begin',{p_week:archive.window.effective_week});
+  require(obj(first)&&uuid(first.run_id)&&['open','published','skipped','abandoned'].includes(first.status),'begin response');
+  if(first.status==='published'){require(uuid(first.strategy_id),'published version');return {status:'published',version_id:first.strategy_id};}
+  if(first.status!=='open')return {status:first.status};
+  const input=await rpc('si6_machine_weekly_input',{p_run:first.run_id,p_issue_dates:archive.dates,p_article_ids:archive.articles.map(a=>a.id)});
+  require(obj(input)&&input.manifest?.run_id===first.run_id&&JSON.stringify(input.manifest.revision_ids)===JSON.stringify(first.revision_ids),'run identity mismatch');
+  const prepared=prepareWeekly({...input,archive});
+  return executePreparedRun(prepared,{analyze,publish:(p_run,p_result,p_ack)=>rpc('si6_machine_weekly_publish',{p_run,p_result,p_ack}),skip:p_run=>rpc('si6_machine_weekly_skip',{p_run})});
+}
+// The daily identity receives only the structured policy. Do not log or publish it.
+// If transport fails, neutral policy is safer than trusting unverified cached data.
+export async function readDailyHints({rpc,date}){
+  try{return {hints:dailyHints(await rpc('si6_machine_daily_policy',{p_date:date})),fallback:false};}
+  catch{return {hints:dailyHints(baseline()),fallback:true};}
+}
