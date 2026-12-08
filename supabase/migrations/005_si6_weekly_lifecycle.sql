@@ -125,7 +125,7 @@ begin
 end $$;
 -- Exact acknowledgment set, separated from the model-facing collapsed change rows.
 create function si6_private.weekly_run_manifest(p_run uuid) returns jsonb
-language plpgsql security definer set search_path='' as $
+language plpgsql security definer set search_path='' as $$
 declare r si6_private.weekly_runs%rowtype; ids uuid[];
 begin
  select x.* into strict r from si6_private.weekly_runs x join si6_private.owner_account o using(owner_id) where x.run_id=p_run and x.status='open';
@@ -194,13 +194,13 @@ end $$;
 -- Return a late proposal not yet superseded by a later active policy.
 -- Only the future weekly adapter may use this; the daily path never receives proposals.
 create function si6_private.pending_weekly_proposal(p_week date) returns jsonb
-language sql stable security definer set search_path='' as $
+language sql stable security definer set search_path='' as $$
  select jsonb_build_object('effective_week',s.week_start,'policy',w.policy)
  from si6_private.weekly_policies w join public.si6_weekly_outputs s using(owner_id,version_id) join si6_private.owner_account o using(owner_id)
  where s.kind='strategy' and s.status='proposed' and s.week_start<p_week
  and not exists(select 1 from public.si6_weekly_outputs a where a.owner_id=s.owner_id and a.kind='strategy' and a.status='active' and a.week_start>=s.week_start and a.week_start<p_week)
  order by s.week_start desc,s.created_at desc limit 1
-$;
+$$;
 -- No new revisions and no previous recorded verification work: skip without generating outputs.
 -- Until task-resolution ledger exists, nonempty previous verification tasks block this shortcut.
 create function si6_private.skip_weekly_run(p_run uuid) returns void
