@@ -2,12 +2,13 @@ import {outputs,targets,feedback,empty,listOutputs,listTargets,listFeedback,feed
 const el=(tag,t,cls)=>{const e=document.createElement(tag);if(t!=null)e.textContent=t;if(cls)e.className=cls;return e;};
 const btn=(t,fn)=>{const b=el('button',t);b.type='button';b.addEventListener('click',fn);return b;};
 const opt=(t,v)=>{const o=el('option',t);o.value=v;return o;};
+const rpc=(name,body={})=>({path:'/rest/v1/rpc/'+name,method:'POST',body});
 const states={ready:'已生成',proposed:'待启用',active:'已启用',superseded:'历史版本'};
 export function mountWeekly(root,api,kind){
   let active=true,epoch=0,rows=[],current=null,dirty=false,busy=false,editors=[];
   const alive=g=>active&&g===epoch;
   const heading=el('h3',kind==='analysis'?'每周分析':'调整策略');
-  const note=el('p','每周自动分析尚未接通。这里只显示数据库中真实存在的结果，不生成示例。','muted');
+  const note=el('p','这里只显示实际生成的结果；可选反馈将在下一次分析中处理。','muted');
   const status=el('p','尚未读取。','muted');status.setAttribute('role','status');
   const select=el('select');select.setAttribute('aria-label',kind==='analysis'?'分析版本':'策略版本');
   const body=el('section');
@@ -38,6 +39,18 @@ export function mountWeekly(root,api,kind){
       const values=feedbackByTarget(stored,ts);
       body.append(el('h4',current.week_start+' · '+states[current.status]),el('p',current.summary,'weekly-text'));
       if(current.coverage_note)body.append(el('p',current.coverage_note,'muted weekly-text'));
+      if(kind==='strategy'){
+        const p=await api(rpc('si6_owner_strategy_policy',{p_version:current.version_id}));if(!alive(g))return;
+        if(p){
+          const names={digital_design:'数字设计',computer_architecture:'计算机体系结构',memory:'存储',interconnect:'互连',eda:'EDA',physical_design:'物理设计',process:'工艺',packaging:'封装',ai_hardware:'AI 硬件',hardware_security:'硬件安全',industry:'产业'};
+          const fields={technical_detail:'技术分析深度',prerequisite_explanations:'基础知识解释',engineering_tradeoffs:'工程取舍',quantitative_evidence:'定量证据',verification_focus:'事实核查'};
+          if(!Array.isArray(p.priority_topics)||p.priority_topics.some(x=>!Object.hasOwn(names,x))||Object.keys(fields).some(k=>!['standard','more'].includes(p[k])))throw Error('policy display');
+          const section=el('section',null,'weekly-card');
+          section.append(el('h4','实际结构化策略'),el('p','关注优先级：'+(p.priority_topics.map(x=>names[x]).join('、')||'无额外优先领域')));
+          for(const [k,label] of Object.entries(fields))section.append(el('p',label+'：'+(p[k]==='more'?'加强':'标准')));
+          body.append(section);
+        }
+      }
       ts.forEach((t,i)=>render(t,values[i],g,current.version_id));
       status.textContent='可选反馈会在下一次每周分析中处理，不需要审批策略。';
     }catch{if(alive(g)){clear();status.textContent='版本或反馈读取失败；不会覆盖已有记录。';}}
@@ -83,7 +96,32 @@ export function mountWeeklyTabs(root,api,mountDaily){
   let selected='daily',mounted=null;
   const tabs=[['daily','每日反馈'],['analysis','每周分析'],['strategy','调整策略']];
   const buttons=tabs.map(([k,t])=>btn(t,()=>switchTo(k)));
-  nav.append(...buttons);root.replaceChildren(nav,daily,weekly);weekly.hidden=true;
+  const control=el('section',null,'weekly-card');
+  const controlStatus=el('p','正在读取自动调整状态。','muted');
+  let alive=true,paused=null,changing=false;
+  const toggle=btn('暂停自动调整',()=>void changePause());
+  toggle.disabled=true;
+  control.append(controlStatus,toggle);
+  async function readPause(){
+    const v=await api(rpc('si6_adaptation_status'));
+    if(typeof v!=='boolean')throw Error('pause state');
+    return v;
+  }
+  function showPause(v){paused=v;controlStatus.textContent=v?'自动调整已暂停；每日简报使用标准策略。':'自动调整已允许；实际执行取决于已配置的任务。';toggle.textContent=v?'允许自动调整':'暂停自动调整';toggle.disabled=changing;}
+  async function changePause(){
+    if(!alive||changing||paused===null)return;
+    const desired=!paused;
+    if(!confirm(desired?'允许已配置的自动任务进行策略调整？此操作不会创建定时任务。':'暂停自动调整？每日简报将使用标准策略。'))return;
+    changing=true;toggle.disabled=true;
+    try{
+      const v=await api(rpc('si6_set_adaptation_paused',{p_paused:desired}));if(!alive)return;
+      const actual=await readPause();if(!alive)return;
+      if(v!==desired||actual!==desired)throw Error('readback');
+      changing=false;showPause(actual);
+    }catch{if(alive){changing=false;paused=null;controlStatus.textContent='自动调整状态未确认，请重新登录核实。';toggle.disabled=true;}}
+  }
+  nav.append(...buttons);root.replaceChildren(nav,control,daily,weekly);weekly.hidden=true;
+  void readPause().then(v=>{if(alive)showPause(v);}).catch(()=>{if(alive)controlStatus.textContent='自动调整状态暂不可用，请检查 Migration 006。';});
   const disposeDaily=mountDaily(daily,api);
   function switchTo(k){
     if(k===selected)return;
@@ -94,5 +132,5 @@ export function mountWeeklyTabs(root,api,mountDaily){
     if(k!=='daily')mounted=mountWeekly(weekly,api,k);
   }
   buttons[0].setAttribute('aria-pressed','true');
-  return ()=>{mounted?.dispose();disposeDaily();root.replaceChildren();};
+  return ()=>{alive=false;mounted?.dispose();disposeDaily();root.replaceChildren();};
 }
