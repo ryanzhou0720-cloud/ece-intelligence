@@ -7,9 +7,19 @@ export function outputs(rows){
   if(!Array.isArray(rows)||rows.length>50)throw Error('outputs');
   const seen=new Set();
   return rows.map(r=>{
-    if(!uuid(r?.version_id)||seen.has(r.version_id)||!validDate(r.week_start)||new Date(r.week_start+'T00:00:00Z').getUTCDay()!==1||!str(r.summary,20000)||!(r.coverage_note==null||str(r.coverage_note,4000))||!(r.kind==='analysis'?r.status==='ready':r.kind==='strategy'&&['proposed','active','superseded'].includes(r.status)))throw Error('output');
+    if(!uuid(r?.version_id)||seen.has(r.version_id)||!validDate(r.week_start)||new Date(r.week_start+'T00:00:00Z').getUTCDay()!==1||!str(r.summary,20000)||!(r.coverage_note==null||typeof r.coverage_note==='string'&&[...r.coverage_note].length<=4000)||!(r.kind==='analysis'?r.status==='ready':r.kind==='strategy'&&['proposed','active','superseded'].includes(r.status)))throw Error('output');
     seen.add(r.version_id);return r;
   });
+}
+// The newest effective-week result is shown first. Within one week, prefer a
+// finalized strategy to a proposal or superseded version; retain all targets.
+export function orderWeeklyOutputs(rows,kind){
+  if(!['analysis','strategy'].includes(kind))throw Error('kind');
+  const rank={active:0,proposed:1,superseded:2,ready:0};
+  return outputs(rows).filter(x=>x.kind===kind).sort((a,b)=>
+    b.week_start.localeCompare(a.week_start)||rank[a.status]-rank[b.status]||
+    (Date.parse(b.created_at)||0)-(Date.parse(a.created_at)||0)||
+    b.version_id.localeCompare(a.version_id));
 }
 export function targets(rows,output){
   if(!Array.isArray(rows)||rows.length>101)throw Error('targets');
