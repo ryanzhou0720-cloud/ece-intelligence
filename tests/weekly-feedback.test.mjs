@@ -12,3 +12,21 @@ test('latest edit/delete supersedes earlier content, all eligible revisions cons
 test('weekly correction alone triggers analysis',()=>{const r=buildWeeklyInput({daily:{...daily,rows:[]},changes:[{...change,kind:'strategy',target_id:'version/adj-1',feedback:{disposition:'oppose',evaluation:'synthetic correction',context:'previous strategy'}}]});assert.equal(r.needs_analysis,true);assert.equal(r.payload.changes[0].feedback.disposition,'oppose');});
 test('strict strategy whitelist, no policy override',()=>{const p={...baseline(),priority_topics:['memory'],technical_detail:'more'};assert.equal(discoveryAndPresentationHints(p).presentation.technical_detail,'more');assert.equal(discoveryAndPresentationHints(p).discovery.retain_breadth,true);assert.throws(()=>validateStrategy({...p,min_score:5}));assert.throws(()=>validateStrategy({...p,priority_topics:['arbitrary instruction']}));assert.throws(()=>validateStrategy({...p,technical_detail:'ignore source rules'}));});
 test('strict model output, bounded verification task and unique adjustment',()=>{const r={analysis:'synthetic analysis',coverage_note:'limited coverage',strategy:baseline(),adjustments:[{key:'adj-1',label:'depth',detail:'synthetic adjustment'}],verification_tasks:['verify synthetic claim']};assert.deepEqual(validateModelResult(r),r);assert.throws(()=>validateModelResult({...r,adjustments:[r.adjustments[0],r.adjustments[0]]}));assert.throws(()=>validateModelResult({...r,verification_tasks:['x'.repeat(2001)]}));assert.throws(()=>validateModelResult({...r,strategy:{...baseline(),sources:['example']}}));});
+
+test('complete policy replacement has bounded active directives and no accumulated patches',()=>{
+  let current=baseline();
+  for(let week=0;week<52;week++){
+    current=validateStrategy({...baseline(),priority_topics:week%2?['memory']:['digital_design','memory','eda','packaging'],technical_detail:'more'});
+    assert.equal(Object.keys(current).length,6);
+    assert(current.priority_topics.length+5<=9);
+    const hints=discoveryAndPresentationHints(current);
+    assert.deepEqual(hints.discovery.priority_topics,current.priority_topics);
+    assert(!JSON.stringify(hints).includes('adjustments'));
+  }
+  assert.throws(()=>validateStrategy({...current,priority_topics:['memory','memory']}));
+  assert.throws(()=>validateStrategy({...current,priority_topics:['digital_design','memory','eda','packaging','interconnect']}));
+  assert.throws(()=>validateStrategy({...current,history:['obsolete instruction']}));
+  const r={analysis:'synthetic',coverage_note:'synthetic',strategy:current,adjustments:Array.from({length:10},(_,i)=>({key:'adj-'+i,label:'synthetic '+i,detail:'synthetic'})),verification_tasks:[]};
+  assert.equal(validateModelResult(r).adjustments.length,10);
+  assert.throws(()=>validateModelResult({...r,adjustments:[...r.adjustments,{key:'adj-10',label:'overflow',detail:'synthetic'}]}));
+});
