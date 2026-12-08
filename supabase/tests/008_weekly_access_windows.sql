@@ -5,7 +5,7 @@ begin;
 do $$ begin
  if current_database()<>'si6_dev018' or exists(select 1 from si6_private.machine_accounts) or exists(select 1 from si6_private.weekly_runs) or exists(select 1 from si6_private.feedback_journal) then raise exception 'requires clean disposable fixture'; end if;
 end $$;
-do $ begin
+do $$ begin
  if not si6_private.weekly_phase_allows('2026-03-09','proposal','2026-03-09 01:00:00+00') or
  si6_private.weekly_phase_allows('2026-03-09','proposal','2026-03-09 00:59:59+00') or
  si6_private.weekly_phase_allows('2026-03-09','proposal','2026-03-09 04:00:00+00') or
@@ -16,7 +16,7 @@ do $ begin
  si6_private.weekly_phase_allows('2026-11-03','review','2026-11-03 14:00:00+00') or
  si6_private.weekly_phase_allows(null,'proposal',clock_timestamp()) or
  si6_private.weekly_phase_allows('2026-11-02','other',clock_timestamp()) then raise exception 'Toronto phase boundary'; end if;
-end $;
+end $$;
 create function si6_private.test_review_clock() returns timestamptz
 language sql stable set search_path='' as $$ select current_setting('si6.test_now')::timestamptz $$;
 revoke all on function si6_private.test_review_clock() from public,anon,authenticated;
@@ -156,13 +156,13 @@ do $$ declare w date:=current_setting('si6.test_week')::date+7; p jsonb; begin
 end $$;
 reset role;
 set local role authenticated;
-do $ declare w date:=current_setting('si6.test_week')::date+7; begin
+do $$ declare w date:=current_setting('si6.test_week')::date+7; begin
  perform set_config('request.jwt.claim.sub',current_setting('si6.test_daily'),true);
  perform set_config('si6.test_now',((w+time '09:30') at time zone 'America/Toronto')::text,true);
  begin perform public.si6_machine_weekly_review_begin(w); raise exception 'daily review accepted' using errcode='P0002'; exception when insufficient_privilege then if sqlerrm<>'machine scope denied' then raise; end if; end;
  perform set_config('si6.test_now',((w+time '10:00') at time zone 'America/Toronto')::text,true);
  if public.si6_machine_daily_policy(w)->>'technical_detail'<>'standard' then raise exception 'daily read not available at 10'; end if;
-end $;
+end $$;
 reset role;
 select 'DEV021H_WINDOW_SCOPE_AND_FINALIZATION_PASS';
 rollback;
