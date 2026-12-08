@@ -75,6 +75,8 @@ export function validatedArticles(bundle,issue,schema) {
     ids.add(a.id);
     if(a.category==='supplement')continue;
     if(events.has(a.event_id)||!a.source_ids.includes(a.qualifying_source_id)||!sourceIds.has(a.qualifying_source_id)||!a.editorial_score)throw Error('article references');
+    const total=Object.values(a.editorial_score.ratings).reduce((sum,v)=>sum+Math.round(v*10),0);
+    if(total!==a.editorial_score.total_tenths||total<225)throw Error('editorial score');
     events.add(a.event_id);formal.push(a);
   }
   if(formal.length!==issue.count||formal.some((a,i)=>a.editorial_score.rank!==i+1))throw Error('count or rank');
