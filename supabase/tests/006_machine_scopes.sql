@@ -73,5 +73,58 @@ do $$ begin
  perform public.si6_machine_weekly_abandon(current_setting('si6.test_run')::uuid);
 end $$;
 reset role;
+-- Resume and publish via actual scoped RPC with a synthetic model result.
+set local role authenticated;
+do $$ begin
+ perform set_config('request.jwt.claim.sub',current_setting('si6.test_owner'),true);
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('si6.test_owner'),'role','authenticated')::text,true);
+ perform public.si6_set_adaptation_paused(false);
+end $$;
+reset role;
+do $$ declare w date:=current_setting('si6.test_week')::date; r uuid; begin
+ -- The first historical run was abandoned. The next week re-pins its unconsumed input.
+ r:=si6_private.begin_weekly_run(w+7);
+ perform set_config('si6.test_second_run',r::text,true);
+end $$;
+set local role authenticated;
+do $$ declare r uuid:=current_setting('si6.test_second_run')::uuid; w date:=current_setting('si6.test_week')::date; p jsonb; ids uuid[]; s uuid; result jsonb; begin
+ perform set_config('request.jwt.claim.sub',current_setting('si6.test_weekly'),true);
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('si6.test_weekly'),'role','authenticated')::text,true);
+ p:=public.si6_machine_weekly_input(r,'{}'::date[],'{}'::text[]);
+ select array_agg(value::uuid) into ids from jsonb_array_elements_text(p->'manifest'->'revision_ids');
+ if cardinality(ids)<>1 or jsonb_array_length(p->'changes')<>1 then raise exception 'abandoned input not recovered'; end if;
+ result:='{"analysis":"synthetic result","coverage_note":"synthetic limited coverage","strategy":{"priority_topics":["eda"],"technical_detail":"more","prerequisite_explanations":"standard","engineering_tradeoffs":"standard","quantitative_evidence":"standard","verification_focus":"standard"},"adjustments":[{"key":"adj-depth","label":"synthetic","detail":"synthetic"}],"verification_tasks":[]}'::jsonb;
+ s:=public.si6_machine_weekly_publish(r,result,ids);
+ if s<>public.si6_machine_weekly_publish(r,result,ids) or public.si6_machine_weekly_begin(w+7)->>'strategy_id'<>s::text then raise exception 'scoped publish retry'; end if;
+ perform set_config('si6.test_strategy',s::text,true);
+end $$;
+reset role;
+-- Historical publication is late by design; seed accepted activation for read-path check only.
+update public.si6_weekly_outputs set status='active' where version_id=current_setting('si6.test_strategy')::uuid;
+update si6_private.weekly_policies set activated_at=((current_setting('si6.test_week')::date+7+time '09:30') at time zone 'America/Toronto') where version_id=current_setting('si6.test_strategy')::uuid;
+set local role authenticated;
+do $$ declare p jsonb; begin
+ perform set_config('request.jwt.claim.sub',current_setting('si6.test_daily'),true);
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('si6.test_daily'),'role','authenticated')::text,true);
+ p:=public.si6_machine_daily_policy(current_setting('si6.test_week')::date+8);
+ if p->>'technical_detail'<>'more' or p->'priority_topics'<>'["eda"]'::jsonb or (select count(*) from jsonb_object_keys(p))<>6 then raise exception 'daily policy read'; end if;
+ begin perform public.si6_owner_strategy_policy(current_setting('si6.test_strategy')::uuid); raise exception 'daily owner strategy access'; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+set local role authenticated;
+do $$ begin
+ perform set_config('request.jwt.claim.sub',current_setting('si6.test_owner'),true);
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('si6.test_owner'),'role','authenticated')::text,true);
+ if public.si6_owner_strategy_policy(current_setting('si6.test_strategy')::uuid)->>'technical_detail'<>'more' then raise exception 'owner structured strategy view'; end if;
+ perform public.si6_set_adaptation_paused(true);
+end $$;
+reset role;
+set local role authenticated;
+do $$ begin
+ perform set_config('request.jwt.claim.sub',current_setting('si6.test_daily'),true);
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('si6.test_daily'),'role','authenticated')::text,true);
+ if public.si6_machine_daily_policy(current_setting('si6.test_week')::date+8)->>'technical_detail'<>'standard' then raise exception 'paused daily policy'; end if;
+end $$;
+reset role;
 select 'DEV-020D machine scope checks passed; transaction rolled back' as result;
 rollback;
