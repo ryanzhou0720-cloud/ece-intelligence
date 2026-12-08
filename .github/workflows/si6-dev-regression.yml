@@ -19,7 +19,7 @@ jobs:
           git fetch --depth=1 origin "$GITHUB_SHA"
           git checkout --detach FETCH_HEAD
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-      - name: Native JavaScript regression
+      - name: Native JavaScript regression (including bounded strategy coverage)
         run: |
           node --test tests/weekly-feedback.test.mjs tests/weekly-review.test.mjs tests/weekly-runner.test.mjs tests/si6-machine-client.test.mjs tests/weekly-core.test.mjs tests/weekly-runtime.test.mjs
           node tests/select-intelligence.test.mjs
