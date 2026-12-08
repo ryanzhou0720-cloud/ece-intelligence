@@ -21,3 +21,16 @@ test('empty run skips model; pending proposal triggers review',async()=>{const a
 test('single model pass then valid atomic publication; invalid output or failure never published',async()=>{const p=prepareWeekly({archive:await archive(),manifest:m,snapshot:[change],changes:[change]});let calls=0,writes=0;const publish=async(r,v,ack)=>{writes++;assert.equal(r,m.run_id);assert.deepEqual(ack,m.revision_ids);assert.deepEqual(v,result);return id(9);};assert.equal((await executePreparedRun(p,{analyze:async()=>{calls++;return result},publish})).version_id,id(9));assert.equal(calls,1);assert.equal(writes,1);await assert.rejects(()=>executePreparedRun(p,{analyze:async()=>({...result,strategy:{...baseline(),min_score:0}}),publish}));await assert.rejects(()=>executePreparedRun(p,{analyze:async()=>{throw Error('synthetic model failure')},publish}));assert.equal(writes,1);assert.equal(dailyHints(result.strategy).presentation.technical_detail,'more');assert(!JSON.stringify(dailyHints(result.strategy)).includes('synthetic'));});
 
 test('scoped RPC orchestration and repeat-completion avoid model calls',async()=>{const a=await archive();let calls=0,published=false;const rpc=async(name,args)=>{if(name==='si6_machine_weekly_begin')return published?{run_id:m.run_id,status:'published',strategy_id:id(9)}:{...m,status:'open'};if(name==='si6_machine_weekly_input')return {manifest:m,snapshot:[change],changes:[change]};if(name==='si6_machine_weekly_publish'){assert.deepEqual(args.p_ack,m.revision_ids);published=true;return id(9);}throw Error('unexpected RPC');};const run=()=>runWeeklyWithRpc({rpc,archive:a,analyze:async()=>{calls++;return result;}});assert.equal((await run()).status,'published');assert.equal((await run()).version_id,id(9));assert.equal(calls,1);assert.equal((await readDailyHints({rpc:async()=>result.strategy,date:issue.date})).hints.presentation.technical_detail,'more');assert.equal((await readDailyHints({rpc:async()=>{throw Error('network')},date:issue.date})).fallback,true);});
+
+test('healthy zero new feedback keeps non-neutral strategy without model, publish or finalization',async()=>{
+  const previous={...baseline(),priority_topics:['memory'],technical_detail:'more'};
+  const input={archive:await archive(),manifest:{...m,revision_ids:[]},snapshot:[change],changes:[],previousStrategy:previous};
+  const prepared=prepareWeekly(input);
+  assert.equal(prepared.needs_analysis,false);
+  let skipped=0;
+  const out=await executePreparedRun(prepared,{skip:async()=>{skipped++;},analyze:async()=>{throw Error('unexpected model');},publish:async()=>{throw Error('unexpected strategy version');}});
+  assert.equal(out.status,'skipped');assert.equal(skipped,1);
+  assert.deepEqual(prepared.payload.previous_strategy,previous);
+  assert(prepareWeekly({...input,outstanding:['synthetic unresolved anomaly']}).needs_analysis);
+  assert(prepareWeekly({...input,pendingProposal:{policy:previous}}).needs_analysis);
+});
