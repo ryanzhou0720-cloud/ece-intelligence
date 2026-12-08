@@ -1,6 +1,6 @@
 // Runtime-neutral HTTPS RPC transport; credentials must come from an approved secret store.
 // No file writes, logs, admin/service-role keys, browser storage or automatic scheduling.
-const names={weekly:new Set(['si6_machine_weekly_begin','si6_machine_weekly_input','si6_machine_weekly_publish','si6_machine_weekly_skip','si6_machine_weekly_abandon']),daily:new Set(['si6_machine_daily_policy'])};
+const names={weekly:new Set(['si6_machine_weekly_begin','si6_machine_weekly_input','si6_machine_weekly_publish','si6_machine_weekly_skip','si6_machine_weekly_abandon','si6_machine_weekly_review_begin','si6_machine_weekly_finalize']),daily:new Set(['si6_machine_daily_policy'])};
 function check(x,msg){if(!x)throw Error(msg);}
 export async function createMachineSession({supabaseUrl,publishableKey,scope,getCredentials,fetchImpl=fetch}){
   check(typeof supabaseUrl==='string'&&/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(supabaseUrl),'invalid Supabase origin');
