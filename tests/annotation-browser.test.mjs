@@ -51,7 +51,7 @@ const login=async bureau=>{
   await page.locator('#workspace').waitFor({state:'visible'});
 };
 const waitText=t=>page.getByText(t,{exact:true}).waitFor({state:'visible'});
-const save=()=>page.getByRole('button',{name:'保存评价',exact:true}).click();
+const save=()=>page.getByRole('button',{name:'保存反馈',exact:true}).click();
 const logout=async()=>{await page.locator('#logout').click();await page.locator('#login').waitFor({state:'visible'});assert.equal(await page.locator('#annotation-root').textContent(),'');};
 try{
   await login('prediction');assert.equal(privateCalls,0);await logout();
@@ -60,22 +60,22 @@ try{
   await waitText('尚未评价，可选填写。');
   await waitText('历史 HTML 简报：支持整期评价，暂无结构化文章。');
   await page.getByLabel('情报价值',{exact:true}).selectOption('4');
-  await page.getByLabel('每日评价（可选，供每周自动分析）').fill('synthetic weekly');
-  await page.getByLabel('私人批注（可选，不进入每周分析）').fill('synthetic private');
+  await page.getByLabel('每日反馈（可选）').fill('synthetic weekly');
+  assert.equal(await page.locator('#annotation-root textarea').count(),1);
   await save();await waitText('已保存并核对评价。');
   await logout();await login('annotation');await waitText('已读取保存的评价。');
   assert.equal(await page.getByLabel('情报价值',{exact:true}).inputValue(),'4');
   assert.equal(await page.getByLabel('技术深度',{exact:true}).inputValue(),'');
-  assert.equal(await page.getByLabel('私人批注（可选，不进入每周分析）').inputValue(),'synthetic private');
+  assert.equal(await page.getByLabel('每日反馈（可选）').inputValue(),'synthetic weekly');
   await page.getByLabel('情报价值',{exact:true}).selectOption('');
   await save();await waitText('已保存并核对评价。');
-  await page.getByRole('button',{name:'删除本条评价'}).click();await waitText('已删除评价。');
+  await page.getByRole('button',{name:'删除本条反馈'}).click();await waitText('已删除评价。');
   await logout();
   structured=true;await login('annotation');await waitText('可选择整期或单篇情报评价。');await waitText('尚未评价，可选填写。');
   await page.getByLabel('评价对象').selectOption(article.id);await waitText('尚未评价，可选填写。');
   await page.getByRole('button',{name:'收藏文章',exact:true}).click();await waitText('已收藏文章。');
   await page.getByLabel('技术深度',{exact:true}).selectOption('5');await save();await waitText('已保存并核对评价。');
-  await page.getByRole('button',{name:'删除本条评价'}).click();await waitText('已删除评价。');
+  await page.getByRole('button',{name:'删除本条反馈'}).click();await waitText('已删除评价。');
   assert(bookmarks.has(article.id));await page.getByRole('button',{name:'取消收藏',exact:true}).click();await waitText('已取消收藏。');
   blockRead=true;await page.getByLabel('评价对象').selectOption('issue');
   await page.waitForFunction(()=>document.querySelector('#annotation-root [role=status]')?.textContent==='正在读取私人记录。');
