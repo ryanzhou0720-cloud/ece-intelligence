@@ -31,10 +31,17 @@ export function feedback(row={},target='overall'){
 }
 export const empty=row=>Object.values(row).every(x=>x===null);
 const base='/rest/v1/si6_weekly_';
-export const listOutputs=()=>({path:base+'outputs?select=version_id,kind,week_start,status,summary,coverage_note,created_at&order=week_start.desc,created_at.desc,version_id.desc&limit=50',method:'GET'});
+export const listOutputs=kind=>{if(!['analysis','strategy'].includes(kind))throw Error('kind');return {path:base+'outputs?kind=eq.'+kind+'&select=version_id,kind,week_start,status,summary,coverage_note,created_at&order=week_start.desc,created_at.desc,version_id.desc&limit=50',method:'GET'};};
 const version=v=>{if(!uuid(v))throw Error('version');return 'version_id=eq.'+encodeURIComponent(v);};
 const filter=(v,k)=>{if(!key(k))throw Error('target');return version(v)+'&target_key=eq.'+encodeURIComponent(k);};
 export const listTargets=v=>({path:base+'targets?'+version(v)+'&select=version_id,kind,target_key,label,detail,position&limit=101',method:'GET'});
+export const listFeedback=v=>({path:base+'feedback?'+version(v)+'&select=target_key,rating,evaluation,disposition&limit=101',method:'GET'});
+export function feedbackByTarget(rows,ts){
+  if(!Array.isArray(rows)||rows.length>ts.length)throw Error('feedback list');
+  const allowed=new Set(ts.map(t=>t.target_key)),map=new Map();
+  for(const r of rows){if(!allowed.has(r?.target_key)||map.has(r.target_key))throw Error('feedback target');map.set(r.target_key,feedback(r,r.target_key));}
+  return ts.map(t=>map.get(t.target_key)??null);
+}
 export const readFeedback=(v,k)=>({path:base+'feedback?'+filter(v,k)+'&select=rating,evaluation,disposition',method:'GET'});
 export function writeFeedback(v,k,row){
   filter(v,k);const data=feedback(row,k);
