@@ -176,3 +176,7 @@ Keep public engineering logs separate from private operational diagnostics and p
 **Limitations:** direct web checks of Pages HTML and manifest returned tool accessibility errors, not confirmed HTTP failures or success. No Pages workflow run was visible in the initial push query. Online delivery and future unattended publication remain unverified. No scheduled task change or SI6 merge. Historical commit metadata audit remains outstanding.
 
 **Next:** verify public Pages delivery, synchronize dev archive, and obtain separate authorization for any scheduled instruction changes.
+
+### DEV-015 follow-up — independent online delivery acceptance
+
+A private test-repository workflow, commit f2c35198fcc888e6902be6cc6068cdc62c4e168b, independently retrieved both public GitHub Pages URLs. Actual Actions run 47977838711 completed successfully: manifest.json HTTP 200, 1,268 bytes, exact Git blob hash match; reports/2026-12-07.html HTTP 200, 11,774 bytes, exact Git blob hash match. Both checks passed. This closes the report-only online publication recovery gate, but is not proof of an unattended V3 full run because production publication was manually authorized and repaired after the scheduled run. No production task changes. Next: separately authorize any automation changes; reconcile the development archive without overwriting reports.
