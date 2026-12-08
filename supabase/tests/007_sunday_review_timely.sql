@@ -109,7 +109,7 @@ do $$ declare w date:=current_setting('si6.test_week')::date+7; r jsonb; rid uui
  if s=current_setting('si6.test_second_strategy')::uuid then raise exception 'revised version not independent'; end if;
  if public.si6_machine_weekly_finalize(rid,revised,ids)<>s then raise exception 'revised retry'; end if;
  perform set_config('si6.test_final_strategy',s::text,true);
-end $;
+end $$;
 reset role;
 do $ begin
  if not exists(select 1 from public.si6_weekly_outputs where version_id=current_setting('si6.test_second_strategy')::uuid and status='superseded') then raise exception 'old proposal status'; end if;
@@ -117,7 +117,7 @@ do $ begin
  if not exists(select 1 from public.si6_weekly_outputs where version_id=current_setting('si6.test_final_strategy')::uuid and status='active') then raise exception 'replacement inactive'; end if;
  if (select count(*) from si6_private.weekly_consumed)<>3 then raise exception 'incorrect revision consumption'; end if;
  if (select count(*) from si6_private.weekly_policies)<>3 then raise exception 'unexpected policy versions'; end if;
-end $;
+end $$;
 set local role authenticated;
 do $ declare w date:=current_setting('si6.test_week')::date+7; p jsonb; begin
  perform set_config('request.jwt.claim.sub',current_setting('si6.test_daily'),true);
@@ -125,7 +125,7 @@ do $ declare w date:=current_setting('si6.test_week')::date+7; p jsonb; begin
  if p->>'technical_detail'<>'standard' or p->'priority_topics'<>'[]'::jsonb then raise exception 'replacement not applied'; end if;
  p:=public.si6_machine_daily_policy(w-7);
  if p->>'technical_detail'<>'more' or p->'priority_topics'<>'["memory"]'::jsonb then raise exception 'historical snapshot lost'; end if;
-end $;
+end $$;
 reset role;
 select 'DEV021D_CONTROLLED_CLOCK_REUSE_AND_REVISION_PASS';
 rollback;
