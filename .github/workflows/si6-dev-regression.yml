@@ -21,7 +21,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - name: Native JavaScript regression (including weekly UI state)
         run: |
-          node --test tests/weekly-feedback.test.mjs tests/weekly-review.test.mjs tests/weekly-runner.test.mjs tests/si6-machine-client.test.mjs tests/weekly-core.test.mjs tests/weekly-runtime.test.mjs
+          node --test tests/weekly-feedback.test.mjs tests/weekly-review.test.mjs tests/weekly-runner.test.mjs tests/si6-machine-client.test.mjs tests/weekly-core.test.mjs tests/weekly-runtime.test.mjs tests/annotation-core.test.mjs tests/si6-task-loader.test.mjs
           node tests/select-intelligence.test.mjs
       - name: Real browser weekly UI synthetic acceptance
         shell: bash
