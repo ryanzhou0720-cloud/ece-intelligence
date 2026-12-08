@@ -1,4 +1,5 @@
 import {mountAnnotation} from './owner-annotation.mjs';
+import {mountWeeklyTabs} from './owner-weekly.mjs';
 'use strict';
 // Initial single-page auth: no persistent tokens, no third-party script, no signup.
 // All server data requests must use authenticated access token and RLS, never UI visibility.
@@ -8,7 +9,7 @@ import {mountAnnotation} from './owner-annotation.mjs';
   const password = $('password'), submit = $('submit'), logout = $('logout');
   const bureauTitles = Object.freeze({prediction:'04 / 研判处', annotation:'05 / 评注处', review:'06 / 复盘处'});
   const selected = new URLSearchParams(window.location.search).get('bureau');
-  const descriptions = Object.freeze({prediction:'技术预测与职业研判', annotation:'个人评分、批注与收藏', review:'月度及年度情报复盘'});
+  const descriptions = Object.freeze({prediction:'技术预测与职业研判', annotation:'每日反馈、每周分析与调整策略', review:'月度及年度情报复盘'});
   if (Object.hasOwn(bureauTitles, selected)) {
     $('gate-title').textContent = bureauTitles[selected];
     $('workspace-title').textContent = bureauTitles[selected] + ' · 已授权';
@@ -43,7 +44,8 @@ import {mountAnnotation} from './owner-annotation.mjs';
     expireIfNeeded();
     if (!accessToken || !sessionAbort || selected !== 'annotation') throw Error('locked');
     const epoch = sessionEpoch, token = accessToken;
-    if (!/^\/rest\/v1\/si6_(issue_assessments|annotations|bookmarks)\?/.test(options.path) || !['GET','POST','DELETE'].includes(options.method)) throw Error('scope');
+    const match = /^\/rest\/v1\/si6_(issue_assessments|annotations|bookmarks|weekly_outputs|weekly_targets|weekly_feedback)\?/.exec(options.path);
+    if (!match || !['GET','POST','DELETE'].includes(options.method) || (['weekly_outputs','weekly_targets'].includes(match[1]) && options.method !== 'GET')) throw Error('scope');
     try {
       const value = await request(options.path, {...options,token,signal:sessionAbort.signal});
       expireIfNeeded();
@@ -89,7 +91,7 @@ import {mountAnnotation} from './owner-annotation.mjs';
       setStatus('已通过所有者身份及数据库授权检查。');
       if (selected === 'annotation') {
         $('workspace-placeholder').hidden = true;
-        cleanupAnnotation = mountAnnotation($('annotation-root'), annotationRequest);
+        cleanupAnnotation = mountWeeklyTabs($('annotation-root'), annotationRequest, mountAnnotation);
       }
     } catch {
       if (issued) { try { await revoke(issued); } catch {} }
