@@ -55,6 +55,9 @@ begin
  if r.status<>'open' then raise exception 'run not open'; end if;
  select coalesce(array_agg(revision_id order by revision_id),'{}'::uuid[]) into expected from si6_private.weekly_run_inputs where owner_id=r.owner_id and run_id=p_run;
  if p_ack is null or (select coalesce(array_agg(v order by v),'{}'::uuid[]) from unnest(p_ack) v) is distinct from expected then raise exception 'pinned input acknowledgement mismatch'; end if;
+ -- Server-side idle gate: do not allow a model or client to invent a proposal for a healthy empty week.
+ if cardinality(expected)=0 and si6_private.pending_weekly_proposal(r.effective_week) is null
+ and not exists(select 1 from si6_private.weekly_policies where owner_id=r.owner_id and jsonb_array_length(verification_tasks)>0) then raise exception 'empty healthy week must skip'; end if;
  if not si6_private.validate_weekly_result(p_result) then raise exception 'invalid weekly result'; end if;
  now_at:=clock_timestamp();
  -- A Sunday result is never active until the separate Monday finalization.
