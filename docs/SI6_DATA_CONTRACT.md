@@ -60,3 +60,7 @@ Monthly: summarize technical changes, radar transitions, graph evidence, updated
 No independent model agent per department. Generate the daily evidence and analysis once; derive browser search, filtering, charts, annotation storage and graph rendering in normal code. Review monthly/yearly; forecast and radar updates evidence-triggered. Model costs are not measured yet. Academic radar is a separate project; RAG is not in scope.
 
 Development branch si6-dev; main and existing scheduled delivery remain untouched until end-to-end V3 delivery succeeds, data and authentication checks pass, and the owner approves production integration. Validate guest and owner permissions with real requests, not only the UI. Supabase provisioning, password creation, actual persistence and model integration are later steps. No password needs to be shared with ChatGPT.
+
+## 7. Annotation and feedback extension (DEV-017)
+
+See [SI6_UPDATE_POLICY.md](SI6_UPDATE_POLICY.md) for the V4.0 implementation contract for optional issue-level assessments, existing article-level ratings and bookmarks, explicit private quality feedback, target validation, six-department cadence and private-to-public review boundaries. This is an additive design; migration 001 and existing data constraints remain unchanged. HTML-only issues support issue-level assessment without invented article IDs. New tables and real persistence require implementation and acceptance; no private integration or production scheduling is authorized by this document.
