@@ -131,7 +131,7 @@ begin
  select x.* into strict r from si6_private.weekly_runs x join si6_private.owner_account o using(owner_id) where x.run_id=p_run and x.status='open';
  select coalesce(array_agg(revision_id order by revision_id),'{}'::uuid[]) into ids from si6_private.weekly_run_inputs where owner_id=r.owner_id and run_id=r.run_id;
  return jsonb_build_object('run_id',r.run_id,'effective_week',r.effective_week,'cutoff',r.cutoff,'revision_ids',to_jsonb(ids));
-end $;
+end $$;
 -- Pinned current state (all captured targets, not yet public archive filtered).
 create function si6_private.weekly_run_snapshot(p_run uuid)
 returns table(sequence bigint,revision_id uuid,kind text,target_id text,occurred_at timestamptz,feedback jsonb)
