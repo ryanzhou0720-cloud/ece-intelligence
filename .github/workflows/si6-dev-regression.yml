@@ -59,3 +59,6 @@ jobs:
           echo DEV021D_POSTGRES_HISTORICAL_PASS
           sql -f supabase/tests/007_sunday_review_timely.sql
           echo DEV021D_CONTROLLED_CLOCK_PASS
+          sql -f supabase/migrations/008_si6_weekly_access_windows.sql
+          sql -f supabase/tests/008_weekly_access_windows.sql
+          echo DEV021H_ACCESS_WINDOWS_PASS
