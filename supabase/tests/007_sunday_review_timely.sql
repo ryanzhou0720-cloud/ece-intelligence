@@ -111,7 +111,7 @@ do $$ declare w date:=current_setting('si6.test_week')::date+7; r jsonb; rid uui
  perform set_config('si6.test_final_strategy',s::text,true);
 end $$;
 reset role;
-do $ begin
+do $$ begin
  if not exists(select 1 from public.si6_weekly_outputs where version_id=current_setting('si6.test_second_strategy')::uuid and status='superseded') then raise exception 'old proposal status'; end if;
  if not exists(select 1 from public.si6_weekly_feedback where version_id=current_setting('si6.test_second_strategy')::uuid and target_key='adj-depth') then raise exception 'feedback target changed'; end if;
  if not exists(select 1 from public.si6_weekly_outputs where version_id=current_setting('si6.test_final_strategy')::uuid and status='active') then raise exception 'replacement inactive'; end if;
@@ -119,7 +119,7 @@ do $ begin
  if (select count(*) from si6_private.weekly_policies)<>3 then raise exception 'unexpected policy versions'; end if;
 end $$;
 set local role authenticated;
-do $ declare w date:=current_setting('si6.test_week')::date+7; p jsonb; begin
+do $$ declare w date:=current_setting('si6.test_week')::date+7; p jsonb; begin
  perform set_config('request.jwt.claim.sub',current_setting('si6.test_daily'),true);
  p:=public.si6_machine_daily_policy(w);
  if p->>'technical_detail'<>'standard' or p->'priority_topics'<>'[]'::jsonb then raise exception 'replacement not applied'; end if;
