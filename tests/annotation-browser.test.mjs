@@ -64,12 +64,13 @@ await page.route('https://synthetic.supabase.co/**',async r=>{
   return reply(400);
 });
 page.on('dialog',d=>d.accept());
-const login=async bureau=>{
+const login=async (bureau,expectLock=false)=>{
   await page.goto(root+'/owner/index.html?bureau='+bureau);
   await page.locator('#password').waitFor({state:'visible'});
   await page.locator('#password').fill('synthetic');
   await page.locator('#submit').click();
-  await page.locator('#workspace').waitFor({state:'visible'});
+  if(expectLock){await waitText('私人数据访问授权已失效，请重新登录。');}
+  else await page.locator('#workspace').waitFor({state:'visible'});
 };
 const waitText=t=>page.getByText(t,{exact:true}).waitFor({state:'visible'});
 const save=()=>page.getByRole('button',{name:'保存反馈',exact:true}).click();
@@ -119,6 +120,6 @@ try{
   await page.waitForFunction(()=>document.querySelector('#annotation-root [role=status]')?.textContent==='正在读取私人记录。');
   for(let i=0;i<100&&!heldRead;i++)await new Promise(r=>setTimeout(r,20));assert(heldRead);
   await logout();releaseRead?.();blockRead=false;await page.waitForTimeout(150);assert.equal(await page.locator('#annotation-root').textContent(),'');
-  deny=true;await login('annotation');await page.locator('#login').waitFor({state:'visible'});assert.equal(await page.locator('#annotation-root').textContent(),'');
+  deny=true;await login('annotation',true);await page.locator('#login').waitFor({state:'visible'});assert.equal(await page.locator('#annotation-root').textContent(),'');
   console.log('DEV018_BROWSER_PASS: separate department gates, legacy/structured mode, save/readback/clear/delete, bookmarks, logout/stale response and auth rejection');
 }finally{releaseRead?.();await browser.close();}
