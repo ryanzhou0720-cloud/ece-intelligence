@@ -29,3 +29,9 @@ Edge Function references:
 - https://supabase.com/docs/guides/functions/secrets
 - https://supabase.com/docs/guides/functions/auth
 - https://supabase.com/docs/guides/auth/rate-limits
+
+## DEV-018 annotation preview (development only)
+
+After migration 001 has been applied and the sole owner bound, migration `supabase/migrations/002_si6_issue_assessments.sql` adds the issue assessment table and a separate weekly-eligible evaluation field on article assessments. Apply 002 once to the dedicated development project after verifying the target; do not rerun 001 or replace the owner binding. Run `supabase/tests/002_issue_assessment_access.sql` afterward; it uses a synthetic date/ID and rolls back. This is a database-role test, not live HTTPS acceptance. No real notes or ratings before credential hygiene and live access tests.
+
+The owner page now uses a same-origin JavaScript module. Serve through HTTP(S) with JavaScript MIME types, not file://. Keep the committed owner/config.json disabled. A configured local preview may select 05 and use a synthetic evaluation to test save/readback, clearing, deletion, archive date selection, and logout. Existing HTML-only reports support issue-level evaluation; article-level controls require a compatible validated structured bundle. Private notes are distinct from evaluation eligible for future weekly analysis. Browser requests use the owner access token and explicit table allowlist; no persistent storage or private export without a user action. Hosted migration, live PostgREST requests, expiry/rate limits and weekly machine access are separate acceptance steps. No production task or database credentials are changed by this code.
