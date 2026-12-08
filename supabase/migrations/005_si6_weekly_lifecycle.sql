@@ -100,6 +100,7 @@ begin
  return true;
 end $$;
 
+alter table si6_private.weekly_policies add constraint weekly_policy_valid check(si6_private.validate_weekly_policy(policy));
 -- Pin eligible revision identities and the journal watermark under the same lock as 004.
 -- Repeated begin returns the same run; no subsequent writes can change its pinned inputs.
 create function si6_private.begin_weekly_run(p_week date) returns uuid
@@ -122,6 +123,15 @@ begin
  select o,r,j.revision_id from si6_private.feedback_journal j where j.owner_id=o and j.sequence<=w and j.occurred_at<=c and not exists(select 1 from si6_private.weekly_consumed x where x.revision_id=j.revision_id);
  return r;
 end $$;
+-- Exact acknowledgment set, separated from the model-facing collapsed change rows.
+create function si6_private.weekly_run_manifest(p_run uuid) returns jsonb
+language plpgsql security definer set search_path='' as $
+declare r si6_private.weekly_runs%rowtype; ids uuid[];
+begin
+ select x.* into strict r from si6_private.weekly_runs x join si6_private.owner_account o using(owner_id) where x.run_id=p_run and x.status='open';
+ select coalesce(array_agg(revision_id order by revision_id),'{}'::uuid[]) into ids from si6_private.weekly_run_inputs where owner_id=r.owner_id and run_id=r.run_id;
+ return jsonb_build_object('run_id',r.run_id,'effective_week',r.effective_week,'cutoff',r.cutoff,'revision_ids',to_jsonb(ids));
+end $;
 -- Pinned current state (all captured targets, not yet public archive filtered).
 create function si6_private.weekly_run_snapshot(p_run uuid)
 returns table(sequence bigint,revision_id uuid,kind text,target_id text,occurred_at timestamptz,feedback jsonb)
@@ -181,6 +191,16 @@ begin
  update si6_private.weekly_runs set status='published',finished_at=now_at,analysis_id=a,strategy_id=s where owner_id=r.owner_id and run_id=p_run;
  return s;
 end $$;
+-- Return a late proposal not yet superseded by a later active policy.
+-- Only the future weekly adapter may use this; the daily path never receives proposals.
+create function si6_private.pending_weekly_proposal(p_week date) returns jsonb
+language sql stable security definer set search_path='' as $
+ select jsonb_build_object('effective_week',s.week_start,'policy',w.policy)
+ from si6_private.weekly_policies w join public.si6_weekly_outputs s using(owner_id,version_id) join si6_private.owner_account o using(owner_id)
+ where s.kind='strategy' and s.status='proposed' and s.week_start<p_week
+ and not exists(select 1 from public.si6_weekly_outputs a where a.owner_id=s.owner_id and a.kind='strategy' and a.status='active' and a.week_start>=s.week_start and a.week_start<p_week)
+ order by s.week_start desc,s.created_at desc limit 1
+$;
 -- No new revisions and no previous recorded verification work: skip without generating outputs.
 -- Until task-resolution ledger exists, nonempty previous verification tasks block this shortcut.
 create function si6_private.skip_weekly_run(p_run uuid) returns void
@@ -190,7 +210,7 @@ begin
  perform pg_catalog.pg_advisory_xact_lock(61020,4);
  select x.* into strict r from si6_private.weekly_runs x join si6_private.owner_account o using(owner_id) where x.run_id=p_run;
  if r.status='skipped' then return; end if;
- if r.status<>'open' or exists(select 1 from si6_private.weekly_run_inputs where owner_id=r.owner_id and run_id=p_run) or exists(select 1 from si6_private.weekly_policies where owner_id=r.owner_id and jsonb_array_length(verification_tasks)>0) then raise exception 'run has pending work or is not open'; end if;
+ if r.status<>'open' or exists(select 1 from si6_private.weekly_run_inputs where owner_id=r.owner_id and run_id=p_run) or si6_private.pending_weekly_proposal(r.effective_week) is not null or exists(select 1 from si6_private.weekly_policies where owner_id=r.owner_id and jsonb_array_length(verification_tasks)>0) then raise exception 'run has pending work or is not open'; end if;
  update si6_private.weekly_runs set status='skipped',finished_at=clock_timestamp() where owner_id=r.owner_id and run_id=p_run;
 end $$;
 -- Abandon releases the open slot without consuming revisions. Next week can review them.
@@ -214,5 +234,5 @@ begin
  if p is null or not si6_private.validate_weekly_policy(p) then return si6_private.neutral_policy(); end if;
  return p;
 end $$;
-revoke all on function si6_private.neutral_policy(),si6_private.validate_weekly_policy(jsonb),si6_private.valid_weekly_text(jsonb,int,boolean),si6_private.validate_weekly_result(jsonb),si6_private.begin_weekly_run(date),si6_private.weekly_run_snapshot(uuid),si6_private.weekly_run_changes(uuid),si6_private.publish_weekly_run(uuid,jsonb,uuid[]),si6_private.skip_weekly_run(uuid),si6_private.abandon_weekly_run(uuid),si6_private.daily_weekly_policy(date) from public,anon,authenticated;
+revoke all on function si6_private.neutral_policy(),si6_private.validate_weekly_policy(jsonb),si6_private.valid_weekly_text(jsonb,int,boolean),si6_private.validate_weekly_result(jsonb),si6_private.begin_weekly_run(date),si6_private.weekly_run_manifest(uuid),si6_private.pending_weekly_proposal(date),si6_private.weekly_run_snapshot(uuid),si6_private.weekly_run_changes(uuid),si6_private.publish_weekly_run(uuid,jsonb,uuid[]),si6_private.skip_weekly_run(uuid),si6_private.abandon_weekly_run(uuid),si6_private.daily_weekly_policy(date) from public,anon,authenticated;
 commit;
