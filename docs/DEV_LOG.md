@@ -166,3 +166,13 @@ Keep public engineering logs separate from private operational diagnostics and p
 **Changes:** unpublished release candidate only, plus this log entry. Private identity-check workflow revisions: 1b70c2b72230e6b3b25015fa49c1218a9f2b2dcb, 0560979f0a08dcc693106d8800feb65a5e648ca5, ba5e9c69fb75ba7308da52303729aa5f1e2c8208. No production ref updated, no SI6 merge, no new email or scheduled task change.
 
 **Remaining:** obtain explicit approval for report-only fast-forward of main with expected parent verification, then check actual Pages delivery and synchronize the dev archive. Future scheduled runs still require reliable identity checks and explicit authorization before changes to their instructions. Historical development commit metadata not audited. V3 full end-to-end acceptance remains pending.
+
+## 2026-12-07 — DEV-015: Authorized report-only production publication
+
+**Authorization:** owner explicitly approved publishing the verified December 7 report and manifest to main, without merging si6-dev or changing scheduled tasks.
+
+**Execution:** preflight confirmed candidate cfef4d0095058de091302e1291a7b761622dd071 is exactly one commit ahead of main at 241fad1bdae258be4f1f9dc6497d79f510ae614a and differs only in manifest.json and reports/2026-12-07.html. Non-forced ref update with expected parent returned success. Readback of main confirmed the exact expected blob SHAs, 11,774-byte report, and archive dates December 7, 2, and 1. No other production files changed.
+
+**Limitations:** direct web checks of Pages HTML and manifest returned tool accessibility errors, not confirmed HTTP failures or success. No Pages workflow run was visible in the initial push query. Online delivery and future unattended publication remain unverified. No scheduled task change or SI6 merge. Historical commit metadata audit remains outstanding.
+
+**Next:** verify public Pages delivery, synchronize dev archive, and obtain separate authorization for any scheduled instruction changes.
