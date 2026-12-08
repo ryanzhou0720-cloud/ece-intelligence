@@ -75,4 +75,4 @@ jobs:
           echo DEV021D_CONTROLLED_CLOCK_PASS
           sql -f supabase/migrations/008_si6_weekly_access_windows.sql
           sql -f supabase/tests/008_weekly_access_windows.sql
-          echo DEV021H_ACCESS_WINDOWS_VERIFIED
+          echo DEV021J_ACCESS_AND_RECOVERY_VERIFIED
