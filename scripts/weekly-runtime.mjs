@@ -1,6 +1,7 @@
 // Optional API-based runner: Node.js standard library only, no Codex environment.
 // Run only in a trusted private runtime with explicit credentials and authorization.
-import {readFile} from 'node:fs/promises';
+import {readFile,writeFile,rename,rm} from 'node:fs/promises';
+import {randomUUID} from 'node:crypto';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {loadArchive,runWeeklyWithRpc} from './weekly-runner.mjs';
@@ -59,9 +60,30 @@ export async function runApiWeekly({archive,session,analyze}){
   try{return await runWeeklyWithRpc({rpc:session.rpc,archive,analyze});}
   finally{try{await session.close();}catch{/* local token is cleared by client regardless */}}
 }
+// Export only the six daily fields to a caller-owned private file; no GitHub publication.
+export async function exportDailyPolicy({session,date,destination}){
+  let temp;
+  try{
+    const envelope=policyEnvelope(date,await session.rpc('si6_machine_daily_policy',{p_date:date}));
+    temp=destination+'.'+randomUUID()+'.tmp';
+    await writeFile(temp,JSON.stringify(envelope)+'\n',{mode:0o600,flag:'wx'});
+    await rename(temp,destination);temp=null;
+    return true;
+  }finally{
+    if(temp)await rm(temp,{force:true}).catch(()=>{});
+    try{await session.close();}catch{}
+  }
+}
 async function main(){
   const [mode,date,root]=process.argv.slice(2);
-  check(mode==='weekly'&&validDate(date)&&root,'usage');
+  check(['weekly','daily'].includes(mode)&&validDate(date)&&root,'usage');
+  if(mode==='daily'){
+    check(process.env.SI6_ENABLE_HANDOFF==='yes','handoff not authorized');
+    check(date===dateInToronto(),'issue date not current');
+    const session=await createMachineSession({supabaseUrl:process.env.SI6_SUPABASE_URL,publishableKey:process.env.SI6_PUBLISHABLE_KEY,scope:'daily',getCredentials:async()=>({email:process.env.SI6_DAILY_EMAIL,password:process.env.SI6_DAILY_PASSWORD})});
+    await exportDailyPolicy({session,date,destination:root});
+    console.log('SI6 daily policy exported to private runtime file');return;
+  }
   check(process.env.SI6_ENABLE_MODEL==='yes','model calls not authorized');
   // Validate public archive and explicit provider config before acquiring any private data.
   const archive=await localArchive(root,date);
@@ -69,6 +91,7 @@ async function main(){
   const session=await createMachineSession({supabaseUrl:process.env.SI6_SUPABASE_URL,publishableKey:process.env.SI6_PUBLISHABLE_KEY,scope:'weekly',getCredentials:async()=>({email:process.env.SI6_WEEKLY_EMAIL,password:process.env.SI6_WEEKLY_PASSWORD})});
   const result=await runApiWeekly({archive,session,analyze});
   console.log('SI6 weekly status: '+result.status); // no IDs or payload
+  if(result.status==='abandoned')process.exitCode=1;
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   try{await main();}catch{console.error('SI6 weekly failed; inspect configured runtime without printing private data.');process.exitCode=1;}
