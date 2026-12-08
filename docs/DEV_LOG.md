@@ -180,3 +180,15 @@ Keep public engineering logs separate from private operational diagnostics and p
 ### DEV-015 follow-up — independent online delivery acceptance
 
 A private test-repository workflow, commit f2c35198fcc888e6902be6cc6068cdc62c4e168b, independently retrieved both public GitHub Pages URLs. Actual Actions run 47977838711 completed successfully: manifest.json HTTP 200, 1,268 bytes, exact Git blob hash match; reports/2026-12-07.html HTTP 200, 11,774 bytes, exact Git blob hash match. Both checks passed. This closes the report-only online publication recovery gate, but is not proof of an unattended V3 full run because production publication was manually authorized and repaired after the scheduled run. No production task changes. Next: separately authorize any automation changes; reconcile the development archive without overwriting reports.
+
+## 2026-12-07 — DEV-016: Reverse synchronization from production to development
+
+**Authorization and objective:** owner explicitly authorized merging main into si6-dev while preserving all development work and historical reports, with no changes to main or the production scheduled task.
+
+**Preflight:** main at cfef4d0095058de091302e1291a7b761622dd071; development at c1a35aad000705889571434a43582c1596a5764e; one production commit not yet in development, 57 development commits not in production. Confirmed only manifest.json and reports/2026-12-07.html differ on production since the common ancestor, development had no changes to either path, prior manifest entries preserved, and both earlier report blobs matched.
+
+**Execution:** PR #1 (head main, base si6-dev), verified exactly two changed files, merged using GitHub merge method with expected main head. Merge commit d5df0704048cb92dfbace3bff35dc90979ade089. No squash or rebase, retaining both histories.
+
+**Actual verification:** old-development to merged-development comparison shows only the two intended report files changed. Main head unchanged at cfef4d0095058de091302e1291a7b761622dd071; development is zero commits behind main. All three report blobs (December 1, 2, 7) and the manifest are identical between branches. All prior development files preserved by the verified diff. No production scheduled task operations performed.
+
+**Limitations / next:** no browser regression run in this step; V3 unattended end-to-end acceptance and full private-data security gates still pending. Next development priority: define Annotation feedback contract and implement optional daily ratings, notes, cross-department feedback and safe quality improvement workflow. Do not merge si6-dev into main without separate approval.
