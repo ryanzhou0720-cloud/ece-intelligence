@@ -45,7 +45,8 @@ import {mountWeeklyTabs} from './owner-weekly.mjs';
     if (!accessToken || !sessionAbort || selected !== 'annotation') throw Error('locked');
     const epoch = sessionEpoch, token = accessToken;
     const match = /^\/rest\/v1\/si6_(issue_assessments|annotations|bookmarks|weekly_outputs|weekly_targets|weekly_feedback)\?/.exec(options.path);
-    if (!match || !['GET','POST','DELETE'].includes(options.method) || (['weekly_outputs','weekly_targets'].includes(match[1]) && options.method !== 'GET')) throw Error('scope');
+    const ownerRpc = ['/rest/v1/rpc/si6_adaptation_status','/rest/v1/rpc/si6_set_adaptation_paused','/rest/v1/rpc/si6_owner_strategy_policy'].includes(options.path) && options.method==='POST';
+    if (!ownerRpc && (!match || !['GET','POST','DELETE'].includes(options.method) || (['weekly_outputs','weekly_targets'].includes(match[1]) && options.method !== 'GET'))) throw Error('scope');
     try {
       const value = await request(options.path, {...options,token,signal:sessionAbort.signal});
       expireIfNeeded();
